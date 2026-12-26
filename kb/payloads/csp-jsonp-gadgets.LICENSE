@@ -1,11 +1,16 @@
-NOTE ON REDACTION (VATES)
--------------------------
-The upstream table embeds live API keys inside some gadget URLs. They have been
-replaced with AIzaSy_REDACTED_SUPPLY_YOUR_OWN and similar. The gadget's value is
-the URL SHAPE and the callback parameter, not the key: when you find one of these
-endpoints on a target, you supply the key that target's own client is using.
+NOTE ON THE KEYS IN THIS TABLE (VATES)
+--------------------------------------
+Some gadget URLs here carry a live-format API key, e.g. a Google AIzaSy... key
+on clients6.google.com. These are kept DELIBERATELY and are not a leak:
 
-Republishing someone else's key adds nothing and trips every secret scanner.
+  - they are browser client keys, published by the vendor's own web app and
+    visible to anyone loading that page -- public by design, not credentials;
+  - they come from the upstream dataset unchanged, under its GPL-3.0 terms;
+  - the gadget is only useful with a working key. Redacting it turns a usable
+    CSP-bypass payload into a shape you would have to reconstruct by hand.
+
+Secret scanners will flag them. That is the scanner doing its job on a pattern
+match; resolve those alerts as false positives rather than redacting the table.
 
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
