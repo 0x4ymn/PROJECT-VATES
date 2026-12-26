@@ -11,7 +11,7 @@ Brain still wins: one discrimination, error class, no spray. These tools confirm
 ## Gate (every run)
 ```
 $HOME/tools/ai-hunt/bin/aihunt list
-$HOME/tools/ai-hunt/bin/aihunt run --program PROGRAM_71 --target api.PROGRAM_71.io pentest-ai
+$HOME/tools/ai-hunt/bin/aihunt run --program <program> --target api.<target>.tld pentest-ai
 ```
 A host that is not named in that program's SCOPE file is refused. A path must sit under `targets/<program>` or the tool tree. Hexstrike does not start unless the operator exported `AIHUNT_ALLOW_HEXSTRIKE=1` in that shell.
 

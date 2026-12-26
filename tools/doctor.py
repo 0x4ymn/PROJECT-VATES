@@ -102,7 +102,11 @@ def _allowlisted(rel: str, pattern_name: str) -> bool:
 
 def _git_files(root: Path) -> list[str]:
     import subprocess
-    r = subprocess.run(["git", "-C", str(root), "ls-files"],
+    # --others --exclude-standard so UNTRACKED files are audited too. `learn push`
+    # runs `git add -A` after the audit, so auditing only the index would check
+    # everything except the files the push is about to publish for the first time.
+    r = subprocess.run(["git", "-C", str(root), "ls-files",
+                        "--cached", "--others", "--exclude-standard"],
                        capture_output=True, text=True)
     if r.returncode == 0 and r.stdout.strip():
         return r.stdout.splitlines()
@@ -200,6 +204,38 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
                     failures.append(
                         f"target name in {rel}: '{h}' is a host or programme from "
                         f"your scope files — engagement data must not be published")
+                    break
+
+    # Residue from PAST engagements. A masked label like PROGRAM_42 is not
+    # anonymisation: it survives alongside the details that identify the client
+    # anyway (product mechanics, host counts, report numbers), and a platform
+    # slug like h1-<name> is not masked at all. Both have been published from
+    # this repo before. No teaching-path exemption -- a detector may name the
+    # shape, never an instance, and doctor.py itself is the only file allowed to
+    # carry these regexes.
+    if not strict_paths_only:
+        import re as _re2
+        RESIDUE = [
+            (r"PROGRAM_\d+", "a masked programme label from a past engagement"),
+            (r"\bh1-[a-z0-9][a-z0-9-]{2,}", "a bug-bounty platform programme slug"),
+            (r"\bcasefile\s+[A-Z][A-Za-z0-9_]{2,}", "a reference to a private casefile"),
+        ]
+        for rel in files:
+            if rel.startswith(("vendor/", "kb/corpus/")) or rel == "tools/doctor.py":
+                continue
+            p_ = root / rel
+            if not p_.is_file() or p_.is_symlink() or p_.stat().st_size > 2_000_000:
+                continue
+            try:
+                body = p_.read_text(errors="ignore")
+            except Exception:
+                continue
+            for rx, why in RESIDUE:
+                m = _re2.search(rx, body)
+                if m:
+                    failures.append(
+                        f"engagement residue in {rel}: '{m.group(0)}' — {why}; "
+                        f"keep the lesson, drop the case")
                     break
 
     if not strict_paths_only:

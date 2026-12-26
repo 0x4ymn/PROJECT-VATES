@@ -15,7 +15,7 @@ The user hands you a `*.txt` cURL/HAR dump, a mitmproxy `.mmap` capture, an APK/
 - [ ] Rate posture: ~5 req/s (0.2s/req) for live fetches; burst only if a finding's proof needs it.
 
 ## Methodology (extracted from attack/fresh_pull.py + attack/secret_sweep.py)
-1. **Pull live surface (web app):** fetch each app root HTML → derive Next.js `buildId` / `_buildManifest` → BFS-fetch EVERY referenced `.js`, **recursing into fetched JS to catch LAZY chunks** (real keys hide in lazy chunks, not the HTML — proven on PROGRAM_42 report-04). Save to `recon/fresh_<date>/<app>/`. Cap ~300 files/app.
+1. **Pull live surface (web app):** fetch each app root HTML → derive Next.js `buildId` / `_buildManifest` → BFS-fetch EVERY referenced `.js`, **recursing into fetched JS to catch LAZY chunks** (real keys hide in lazy chunks, not in the HTML). Save to `recon/fresh_<date>/<app>/`. Cap ~300 files/app.
 2. **Extract bodies from captures:** for a `.mmap`, decode every req+resp body for ALL intercepted hosts (target AND third parties) → `recon/mmap_bodies/<host>/` for reuse.
 3. **Scan the credential catalog** (`secret_sweep.py`), confidence-tiered: HIGH = provider secret classes (PRIVATE KEY, JWK RSA `d`, AKIA, GCP SA, sk_live, Stytch secret); MED; LOW = usually-public (AIza, pk_live, JWT, generic key=value). Dedupe, redact.
 4. **Known-vs-new triage:** for every hit/endpoint, grep ALL state files — `DEAD_ENDS.md`, `SUBMISSION_QUEUE.md`, `SESSION_LOGS/`, **and `ESCALATION_GAPS.md`** (the recurring miss) — to split NEW surface from already-worked.

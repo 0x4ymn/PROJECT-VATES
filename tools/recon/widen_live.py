@@ -4,13 +4,32 @@ Output: <prog>/recon/widen_live_2026-10-16.txt  (sub | IPs | http_code | server 
 Read-only GETs, 8s timeout, capped per program.
 """
 import os
+import sys
 import re, subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(os.environ.get("VATES_WORKSPACE", str(Path.home() / "vates-workspace")))
-PROGS = {"PROGRAM_87": 100, "PROGRAM_41": 150, "PROGRAM_97": 150, "h1-airbnb": 80,
-         "h1-PROGRAM_76": 60, "PROGRAM_30": 20, "PROGRAM_59": 40, "unico": 50, "dynamic": 20}
+
+
+def _progs(argv):
+    """Programs and their per-program cap come from the command line.
+
+    They are deliberately NOT hard-coded: a checked-in roster of the programs you
+    have worked is client data, and this file is published. Pass them explicitly:
+        widen_live.py <program>[:cap] [<program>[:cap] ...]
+    """
+    out = {}
+    for a in argv:
+        name, _, cap = a.partition(":")
+        if name:
+            out[name] = int(cap) if cap else 50
+    return out
+
+
+PROGS = _progs(sys.argv[1:])
+if not PROGS:
+    sys.exit("usage: widen_live.py <program>[:cap] [<program>[:cap] ...]")
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/155.0.0.0"
 
 def hot_subs(prog, cap):

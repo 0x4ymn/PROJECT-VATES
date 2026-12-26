@@ -220,7 +220,7 @@ The best hackers are scientists. They form hypotheses, test them, observe
 results, and iterate. They don't guess — they experiment.
 
 **The scientific method applied to hacking:**
-1. **OBSERVE**: "The target uses PROGRAM_10 for auth and has a custom JWT validation"
+1. **OBSERVE**: "The target uses a third-party IdP for auth and has a custom JWT validation"
 2. **HYPOTHESIZE**: "The custom JWT validation might not check alg correctly"
 3. **PREDICT**: "If I change alg from RS256 to HS256, validation might pass"
 4. **EXPERIMENT**: Send the forged JWT, observe the response

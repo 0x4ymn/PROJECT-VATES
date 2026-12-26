@@ -34,7 +34,7 @@ Delegate wide mapping to the `scope-architect` agent; verify its top claims your
 
 ## Stage 3 — DISCOVER
 - **Passive first:** subdomains (crt.sh, subfinder/amass if installed), cert transparency,
-  Wayback/CommonCrawl URL archives, ASN/cloud ranges, GitHub/PROGRAM_35 org leaks.
+  Wayback/CommonCrawl URL archives, ASN/cloud ranges, GitHub/GitLab org leaks.
 - **Then live-client RE (higher signal than any wordlist):** pull the real SPA/mobile bundles;
   extract real routes, params, enums, captcha types, OAuth grant_types, role strings, feature
   flags, and anything the JS calls that the UI never exposes (`surface_mine`, `surface-re`).

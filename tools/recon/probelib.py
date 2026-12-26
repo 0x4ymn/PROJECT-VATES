@@ -2,7 +2,7 @@
 """
 probelib — shared probe plumbing for all hunt batteries (Kimi/Claude/Grok).
 
-WHY THIS EXISTS (PROGRAM_81 2026-07-29/30 scars):
+WHY THIS EXISTS (scars from live engagements):
 - batteries re-implemented req() and re-hit the SAME bugs: missing Content-Type → 415,
   json.dumps("14") → quoted body, curl [ globbing, heredoc stdin hijack, egress flapping
   killing runs, pgrep self-match.
@@ -10,7 +10,7 @@ RULE: batteries import this. Never hand-roll HTTP in a probe script again.
 
 USAGE:
   from probelib import Probe, Battery
-  p = Probe(base="https://www.PROGRAM_85.com", out="/path/to/results.json")
+  p = Probe(base="https://www.example.com", out="/path/to/results.json")
   st, body = p.get("/api/x", params={"a": 1})
   st, body = p.post("/api/y", json={"k": "v"}, headers={"XCaptcha-Token": t})
   st, body = p.post("/api/z", raw="14")               # raw sets CT: application/json

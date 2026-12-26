@@ -1,6 +1,6 @@
 ---
 name: methos_surface_fishing
-description: Surface discovery engine for massive targets (Google, PROGRAM_57, etc.). Find the surfaces nobody else looks at — acquisitions, staging, internal APIs, partner integrations, deprecated services, edge deployments. Fish online passively, then validate live. Never just "enumerate subdomains" — hunt for the WEIRD surfaces where 0days live.
+description: Surface discovery engine for massive targets (Google, <target>, etc.). Find the surfaces nobody else looks at — acquisitions, staging, internal APIs, partner integrations, deprecated services, edge deployments. Fish online passively, then validate live. Never just "enumerate subdomains" — hunt for the WEIRD surfaces where 0days live.
 ---
 
 # METHOS SURFACE FISHING — Find What Nobody Else Found
@@ -37,15 +37,15 @@ parties) governs; only the human submits.
 ## PHASE 1: PASSIVE ONLINE FISHING (no interaction with target)
 
 ### Source 1: Acquisitions & Partnerships
-- Search: `site:google.com acquisition` `site:PROGRAM_57.com acquisition`
-- Search: `Google acquired "company" 2024 2025` / `PROGRAM_57 acquired "company" 2024 2025`
+- Search: `site:google.com acquisition` `site:<target>.com acquisition`
+- Search: `Google acquired "company" 2024 2025` / `<target> acquired "company" 2024 2025`
 - Search Crunchbase: `crunchbase.com/acquisition/google-acquired-company-*`
 - For each acquisition: what domains did they own? Do those still resolve? 
   Are they still running the acquired company's stack?
 
 ### Source 2: Job Postings (reveal internal architecture)
 - Search: `site:greenhouse.io google "backend" OR "API" OR "microservice"`
-- Search: `site:lever.co PROGRAM_57 "API gateway" OR "authentication" OR "internal"`
+- Search: `site:lever.co <target> "API gateway" OR "authentication" OR "internal"`
 - Search: `site:linkedin.com/jobs "google" "deprecated" OR "legacy" OR "migration"`
 - Job postings reveal: internal service names, tech stacks, deprecated systems
   being migrated (the old system = less maintained = bugs)
@@ -53,14 +53,14 @@ parties) governs; only the human submits.
 ### Source 3: GitHub & Open Source (find internal service names)
 - Search GitHub: `org:googleapis` `org:Azure` — what internal libraries exist?
 - Search: `site:github.com/google "internal" "api" "endpoint"`
-- Search: `site:github.com/PROGRAM_57 "internal" "service" "host"`
+- Search: `site:github.com/<target> "internal" "service" "host"`
 - Look for: service names, endpoint patterns, internal hostnames in config files
 - Look for: `.proto` files (gRPC services), `swagger.yaml`, `openapi.json`
 - Look for: `.env.example`, `config.yaml` with internal host references
 
 ### Source 4: Developer Documentation (find API surfaces)
 - `developers.google.com` — what APIs exist? Which are deprecated?
-- `docs.PROGRAM_57.com` / `learn.PROGRAM_57.com` — same
+- `docs.<target>.com` / `learn.<target>.com` — same
 - `cloud.google.com/apis` — catalog of all APIs
 - `portal.azure.com` — service catalog
 - Look for: APIs in beta/preview (less hardened), deprecated APIs (less maintained),
@@ -69,20 +69,20 @@ parties) governs; only the human submits.
 ### Source 5: Security Research History (find what's already known)
 - Search: `site:bugs.xdavidhu.me google` — Google VRP writeups
 - Search: `site:blog.google VRP` — Google own disclosures
-- Search: `site:msrc-blog.PROGRAM_57.com` — PROGRAM_57 disclosures
+- Search: `site:msrc-blog.<target>.com` — <target> disclosures
 - Search: `site:hackerone.com/google` — public disclosures
 - What was found before? What was WAI? What patterns repeat?
-- Look for: researcher names who find Google/PROGRAM_57 bugs → follow their methods
+- Look for: researcher names who find Google/<target> bugs → follow their methods
 
 ### Source 6: Certificate Transparency & DNS
 - crt.sh: search for `%.google.com` `%.googleapis.com` `%.gstatic.com` `%.goog`
-- crt.sh: search for `%.PROGRAM_57.com` `%.azure.com` `%.windows.net` `%.msftncsi.com`
+- crt.sh: search for `%.<target>.com` `%.azure.com` `%.windows.net` `%.msftncsi.com`
 - Look for: unusual subdomains, wildcard certs revealing internal patterns,
   cert subject alternative names exposing service names
 
 ### Source 7: Third-Party Integrations (the weakest link)
 - Search: `"powered by Google" site:*.com` — find sites using Google services
-- Search: `"powered by PROGRAM_57" site:*.com` — same
+- Search: `"powered by <target>" site:*.com` — same
 - Partner portals, reseller portals, developer portals — often less hardened
 - Google Workspace Marketplace apps, Azure Marketplace apps
 
@@ -98,16 +98,16 @@ parties) governs; only the human submits.
 
 ### Source 9: Error Pages & Leakage (passive recon from errors)
 - Search: `"Traceback" site:google.com`
-- Search: `"Server Error" "PROGRAM_57" site:azure.com`
+- Search: `"Server Error" "<target>" site:azure.com`
 - Search: `"Error 404" "nginx" site:google.com` — reveals backend servers
 - Search: `"Powered by" site:google.com`
 - Search: `inurl:apikey site:google.com` — key leakage (passive search only)
 - Search: `inurl:.env site:google.com`
-- Search: `inurl:config.json site:PROGRAM_57.com`
+- Search: `inurl:config.json site:<target>.com`
 
 ### Source 10: ASN & IP Ranges (find the edges)
 - Google AS15169 — what IP ranges? What services on edge IPs?
-- PROGRAM_57 AS8075 — same
+- <target> AS8075 — same
 - Shodan/Censys: `net:35.192.0.0/12` (Google Cloud) `net:13.64.0.0/11` (Azure)
 - Look for: non-standard ports, unusual services, dev/staging markers
 

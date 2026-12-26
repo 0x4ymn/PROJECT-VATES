@@ -42,8 +42,10 @@ Competitors converge on the obvious flagship app. The P1s sit in the sibling ver
 - "The API is the same everywhere." → Different client builds hit different endpoints with different auth — map each independently.
 - Treating geo-dark hosts as closed. → They're UNTOUCHED-pending-egress, the richest unmapped surface.
 
-## Evidence references (verified on disk)
-- `casefile PROGRAM_42 — GAP_PLAN_2026-06-17.md (private)` — line 144: "Only the COURIER/delivery vertical was hunted; RIDER ride-hailing + intercity (core product + price-bid mechanic) untested." A1 (line 20) rider/payment/chat mining; A7 (line 93) rider+intercity surface BLOCKED on geo-egress.
-- `casefile PROGRAM_42 — RESUME.md (private)` — line ~128: ~65% of in-scope hosts dark (regional CIS/LATAM egress); `/api/router` registry = 210 internal hosts / 73 modules across verticals (lines 96-105).
-- The cross-vertical seam pattern (cargo vs couriers sharing the cas OTP backend with different captcha enforcement) is the basis of report-04's x-signature chain.
-> NOTE: the elevation brief cited progress.txt lines 119-127/125 for this; those line numbers do not exist in that 530-line session log — the verified source is GAP_PLAN_2026-06-17.md as above.
+## Why this skill exists (lessons, not case data)
+- A multi-vertical product usually gets ONE vertical hunted. The siblings — often the
+  core product, with their own pricing and ordering mechanics — stay untested.
+- Sibling verticals frequently share one auth/OTP backend while enforcing it
+  differently (captcha on one, absent on another). **That mismatch is the seam.**
+- Hosts that are dark from your egress are not closed, they are unmapped. Treat a
+  large geo-dark fraction of scope as pending, not as covered.

@@ -87,7 +87,7 @@ When you hit a barrier, don't retreat — study it:
 **Auth gate / session required:**
 - Try: the refresh endpoint without auth (some accept any refresh token)
 - Try: guest/anonymous token flows
-- Try: social auth (OAuth, Google, PROGRAM_06) — sometimes has weaker validation
+- Try: social auth (OAuth, Google, and other IdPs) — sometimes has weaker validation
 - Try: password reset flow (often weaker than login)
 - Try: registration flow (create account → get token)
 - Try: error responses (sometimes 500 errors leak tokens)
@@ -97,7 +97,7 @@ When you hit a barrier, don't retreat — study it:
 - The key doesn't sign THAT token — but what ELSE does it sign?
 - Check: TLS client certificates (mTLS between services)
 - Check: request signing (AWS SigV4 style? HMAC with derived key?)
-- Check: webhook signatures (PROGRAM_87-style signature verification)
+- Check: webhook signatures (HMAC-style signature verification)
 - Check: file/object signing (S3 signed URLs, cloud storage)
 - Check: inter-service gRPC/Protobuf signing
 - Check: GraphQL query signing

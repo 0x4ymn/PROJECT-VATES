@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # bypass_matrix.sh — ONE instrument: method · override · path · trust-header · CORS matrices.
-# Merged 2026-07-31 from PROGRAM_81/scripts/{bypass_matrix,xforward_matrix,cors_matrix}.sh, which
+# Merged from three earlier per-target scripts (bypass_matrix, xforward_matrix, cors_matrix), which
 # were three separate scripts fired at three different times (the CORS + X-Forwarded matrices
 # only ran after a user prod). Running them as one instrument removes that gap.
 #
@@ -36,7 +36,7 @@ waf(){ # abort on first bot/WAF signal — CL-C
 row(){ # row [--cmp-code] [--base SIG] <label> <curl args...>
   [[ $TRIPPED -eq 1 ]] && return
   # Two false-POSITIVE generators found by running this tool against a live Apache ACL
-  # (PROGRAM_101, 2026-07-31) — both fixed here:
+  # (both seen in the field) — both fixed here:
   #   --cmp-code : HEAD always returns 0 bytes, so a code|bytes signature flags it every
   #                time. Compare code only for bodyless methods.
   #   --base     : the URL-rewrite arm requests $base/ but was diffed against the $path

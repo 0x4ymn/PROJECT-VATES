@@ -37,8 +37,10 @@ For EACH unconnected chain on the current target:
 - Reporting the primitive as the finding (config-only / channel-reachable) → triager quotes it back as the rejection.
 - Theory-closing a link you could actually probe right now.
 
-## Evidence references (verified on disk)
-- `casefile PROGRAM_42 — GAP_PLAN_2026-06-17.md (private)` — `## CHAINS` (line 135); A3 (line 47) cargo `X-Api-Key` fan-out across the 210-host mesh tested against too few upstreams; B1 (line 114) `x-city-id` cross-tenant reads — "mechanism proven, exploit never run" (died with the session); router registry → sensitive backends never path-probed.
-- `casefile PROGRAM_42 — RESUME.md (private)` — report-04 chain: leaked RSA key → reproduces real prod x-signature → forge unauth SMS (PROBE-ABLE link completed); report-03 OTP fail-open → CAS token → (session-gated) WS subscribe.
-- `casefile PROGRAM_42 — secret_resweep_2026-06-17_PM.md (private)` — example of fanning a primitive across all bundles/hosts before concluding negative.
-> NOTE: the elevation brief cited progress.txt lines 129-147/133-137; that 530-line session log has no such lines — verified source is GAP_PLAN_2026-06-17.md §CHAINS + B1/A3 as above.
+## Why this skill exists (lessons, not case data)
+- A primitive tested against too few upstreams reads as a dead end. **Fan it across
+  every host and bundle in the mesh before concluding negative.**
+- "Mechanism proven, exploit never run" is the most common way a chain dies: the
+  session ends and the probe-able link is never closed. Close it while you have it.
+- An internal router/service registry is a map of sensitive backends. Discovering it
+  and never path-probing it is leaving the chain half-built.

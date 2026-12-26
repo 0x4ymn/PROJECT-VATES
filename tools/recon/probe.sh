@@ -6,7 +6,7 @@
 #     · stale tempfile bodies read as target data (x2) -> mktemp per run + truncate + trap
 #     · a 000 stored beside a body                     -> 000 is CONNECTION-ONLY, body suppressed
 #     · HTTPS-by-IP with no SNI (1,341 all-000 probes) -> --ip forces --resolve
-#     · -k omitted on private-CA hosts (PROGRAM_78)          -> -k is an explicit decision, echoed
+#     · -k omitted on a private-CA host                      -> -k is an explicit decision, echoed
 #     · bare httpx / relative tool paths               -> curl pinned to /usr/bin/curl
 #
 # USAGE
