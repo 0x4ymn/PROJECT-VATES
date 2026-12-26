@@ -380,49 +380,60 @@ def ingest_payloads(store: VectorStore) -> int:
     on disk — the worst kind of empty result, because it reads as "VATES has no
     payloads for this" rather than "nobody ran the indexer".
 
-    A `<name>.meta.json` beside the file supplies class/tags/use/origin; without
-    one the filename is the title and the set is generic.
+    Provenance comes from the `payload_sets` block of corpus.manifest.json,
+    which already carries origin, class and use-case. One place, not two: a
+    sidecar that drifts from the manifest is how a GPL-3.0 table ends up
+    described as something else.
     """
     root = REPO_ROOT / "payloads"
+    declared = {}
+    try:
+        man = json.loads((REPO_ROOT / "corpus.manifest.json").read_text())
+        for e in man.get("payload_sets", []):
+            declared[str(e.get("path", "")).strip()] = e
+    except Exception:
+        pass
+
     chunks = []
-    if root.is_dir():
-        for f in sorted(root.iterdir()):
-            if f.suffix.lower() not in {".tsv", ".txt", ".lst", ".csv"}:
-                continue
+    undeclared = []
+    for f in sorted(root.iterdir()) if root.is_dir() else []:
+        if f.suffix.lower() not in {".tsv", ".txt", ".lst", ".csv"}:
+            continue
+        rel = f"payloads/{f.name}"
+        meta = declared.get(rel)
+        if meta is None:
+            undeclared.append(rel)
             meta = {}
-            mf = f.with_suffix(".meta.json")
-            if mf.is_file():
-                try:
-                    meta = json.loads(mf.read_text())
-                except Exception:
-                    meta = {}
-            total, head = 0, []
-            try:
-                with open(f, errors="replace") as fh:
-                    for i, ln in enumerate(fh):
-                        total += 1
-                        if i < 60:
-                            head.append(ln.rstrip("\n"))
-            except Exception:
-                continue
-            vclass = str(meta.get("class", "")).lower()
-            title = meta.get("title") or f.name
-            lic = f.with_suffix(".LICENSE")
-            text = (f"PAYLOADS: {title}\nClass: {vclass}\n"
-                    f"Context/tags: {meta.get('tags', '')}\n"
-                    f"Use-case: {meta.get('use', '')}\nCount: {total}\n"
-                    f"Path: {f}\nSource: {meta.get('origin', 'bundled with VATES')}\n"
-                    f"Licence: {lic.name if lic.is_file() else 'see repo LICENSE'}\n"
-                    f"Sample payloads:\n" + "\n".join(head))
-            chunks.append({
-                "id": _sid("payload", str(f)), "source": "payload",
-                "kind": f"payload-{vclass or 'generic'}", "program": None,
-                "ref": str(f), "title": title,
-                "text": text[:8000],
-                "metadata": {"path": str(f), "count": total, "class": vclass,
-                             "tags": meta.get("tags"), "use": meta.get("use"),
-                             "origin": meta.get("origin"), "bundled": True},
-            })
+        total, head = 0, []
+        try:
+            with open(f, errors="replace") as fh:
+                for i, ln in enumerate(fh):
+                    total += 1
+                    if i < 60:
+                        head.append(ln.rstrip("\n"))
+        except Exception:
+            continue
+        vclass = str(meta.get("vclass", "")).lower()
+        title = meta.get("name") or f.stem
+        lic = f.with_suffix(".LICENSE")
+        text = (f"PAYLOADS: {title}\nClass: {vclass}\n"
+                f"Context/tags: {meta.get('tags', '')}\n"
+                f"Use-case: {meta.get('use', '')}\nCount: {total}\n"
+                f"Path: {f}\nSource: {meta.get('origin', 'bundled with VATES')}\n"
+                f"Licence: {lic.name if lic.is_file() else 'see repo LICENSE'}\n"
+                f"Sample payloads:\n" + "\n".join(head))
+        chunks.append({
+            "id": _sid("payload", str(f)), "source": "payload",
+            "kind": f"payload-{vclass or 'generic'}", "program": None,
+            "ref": str(f), "title": title,
+            "text": text[:8000],
+            "metadata": {"path": str(f), "count": total, "class": vclass,
+                         "tags": meta.get("tags"), "use": meta.get("use"),
+                         "origin": meta.get("origin"), "bundled": True},
+        })
+    for rel in undeclared:
+        print(f"[ingest] payloads: {rel} is not declared in corpus.manifest.json "
+              f"— indexed without provenance; add a payload_sets entry")
     print(f"[ingest] payloads: {len(chunks)} sets")
     # Only the BUNDLED sets are rebuilt here. A set a hunter added by hand with
     # `vates kb payload-add` points outside this tree and must survive a reindex.

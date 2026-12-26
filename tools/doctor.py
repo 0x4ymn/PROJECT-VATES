@@ -214,6 +214,7 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
     # shape, never an instance, and doctor.py itself is the only file allowed to
     # carry these regexes.
     if not strict_paths_only:
+        import json as _json2
         import re as _re2
         RESIDUE = [
             (r"PROGRAM_\d+", "a masked programme label from a past engagement"),
@@ -269,6 +270,44 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
                     failures.append(f"broken shell snippet in {rel}: "
                                     f"'{m.group(0).strip()}' — {why}")
                     break
+
+        # ---- provenance of bundled third-party material -------------------
+        # This repo is public and MIT. Shipping somebody else's work with no
+        # statement of where it came from or what it is licensed under is a
+        # problem for everyone who forks it, and it is invisible until it is
+        # somebody's legal problem. Every vendored tree declares itself.
+        for parent in ("kb/corpus", "vendor"):
+            d = root / parent
+            if not d.is_dir():
+                continue
+            for child in sorted(x for x in d.iterdir() if x.is_dir()):
+                rel = f"{parent}/{child.name}"
+                has_src = (child / "SOURCE.md").is_file()
+                has_lic = any((child / n).is_file() for n in
+                              ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"))
+                if not has_src and not has_lic:
+                    failures.append(
+                        f"no provenance for bundled {rel}: it carries neither a "
+                        f"LICENSE nor a SOURCE.md saying where it came from and "
+                        f"under what terms. Vendored work needs both named, even "
+                        f"when the answer is 'upstream ships no licence'")
+
+        # Every bundled payload file declares itself in the manifest, so what
+        # the KB tells a hunter about a payload set's origin is never a guess.
+        try:
+            man = _json2.loads((root / "kb" / "corpus.manifest.json").read_text())
+            declared = {str(e.get("path", "")) for e in man.get("payload_sets", [])}
+        except Exception:
+            declared = set()
+        pdir = root / "kb" / "payloads"
+        for f_ in sorted(pdir.iterdir()) if pdir.is_dir() else []:
+            if f_.suffix.lower() not in {".tsv", ".txt", ".lst", ".csv"}:
+                continue
+            if f"payloads/{f_.name}" not in declared:
+                failures.append(
+                    f"payload set kb/payloads/{f_.name} is not declared in "
+                    f"kb/corpus.manifest.json — add a payload_sets entry with "
+                    f"its origin, so the KB can say where it came from")
 
     if not strict_paths_only:
         for rel in files:

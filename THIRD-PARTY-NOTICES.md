@@ -48,13 +48,19 @@ Only `engine/` is vendored, for the `cbh-*` slash commands.
 
 ## Skills — `skills/`
 
-122 skills. Provenance, measured by diff against upstream at import:
+121 skills. Provenance, re-measured by SHA-256 of every `SKILL.md` against
+`~/.claude/claude-bughunter/skills/` on 2026-12-26:
 
-- **40** exist only here — original work.
-- **33** share a name with a Claude-BugHunter skill but differ in content —
+- **38** exist only here — original work.
+- **32** share a name with a Claude-BugHunter skill but differ in content —
   rewritten or substantially modified here.
-- **50** are byte-identical to Claude-BugHunter upstream, and are redistributed
+- **51** are byte-identical to Claude-BugHunter upstream, and are redistributed
   under its MIT / CC BY 4.0 terms with attribution above.
+
+The previous figures here were 40 / 33 / 50, which summed to 123 against a tree
+of 121 and understated how much is redistributed verbatim — the one number that
+CC BY 4.0 attribution actually turns on. Re-count with a hash diff, not by hand,
+before changing them.
 
 Claude-BugHunter's skill *content* is CC BY 4.0, which requires attribution and
 an indication of changes. This file is that indication.
