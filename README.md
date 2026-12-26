@@ -30,7 +30,7 @@ vates doctor
 |---|---|
 | **Knowledge base** | 1,447 searchable chunks. 46 distilled techniques (each with signals, pitfalls and the gap between a lab and a real program) and 6 researched exploit chains (trigger, preconditions, gadget, escalation target, negative control) plus a vendored reference corpus — PayloadsAllTheThings, bypass write-ups, 445 indexed research write-ups across 91 topics. Semantic search, CPU-only, no API key. |
 | **Tooling** | A scoped, paced, logged HTTP sender. A duplicate-header sender for layer-disagreement bugs. A CDP browser driver with a harness self-test. A machine-wide rate limiter. Recon and ranking scripts. |
-| **Skills** | 122 Claude Code skills — `hunt-*` per vulnerability class, methodology, OSINT, reporting — plus 58 slash commands. |
+| **Skills** | 121 Claude Code skills — `hunt-*` per vulnerability class, methodology, OSINT, reporting — plus 57 slash commands. |
 | **Method** | Eight pages in `methodology/`: the loop, wave planning, the instrument-fault catalogue, floor/ceiling/missing-link, chaining, bypass shapes, reporting, learning. |
 | **Learning loop** | `vates learn` turns lessons from a live hunt into indexed technique entries in this repository, behind a gate that refuses anything naming a target. The knowledge base is meant to be heavier after every engagement than before it. |
 | **Recording** | Optional integration with [ARTEX](https://github.com/BaaRai/ARTEX) (AGPL-3.0, installed separately): `vates artex push` mirrors a target's evidence log into it, so findings stay bound to the traffic that proves them. VATES hunts fine without it. |

@@ -18,7 +18,10 @@
 #   vates browser build-ext         render the researcher-header extension
 #   vates browser launch <A|B>      start a CDP-controlled profile
 #   vates cdp health <A|B>          harness self-test — run before trusting a null
-#   vates cdp eval <A|B> "<js>"     evaluate JS in the live tab
+#   vates cdp fetch <A|B> <url>     one authenticated request from the tab's origin
+#                                   (scoped, paced, logged — prefer this to eval)
+#   vates cdp eval <A|B> "<js>"     evaluate JS in the live tab (URLs scope-gated)
+#   vates cdp gate "<js>"           dry-run the scope gate on an expression
 #
 #   vates artex install             fetch ARTEX from upstream (AGPL, with consent)
 #   vates artex status              is the ARTEX recorder up and configured

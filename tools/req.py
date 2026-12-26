@@ -43,6 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pace import pace                      # noqa: E402
 from scope import check, ScopeRefusal      # noqa: E402
 import researcher                          # noqa: E402
+import evidence                            # noqa: E402
 
 try:
     from curl_cffi import requests
@@ -58,15 +59,6 @@ def _config() -> dict:
     sender and the browser extension cannot disagree about who we are."""
     f = VATES_HOME / "config.json"
     return json.loads(f.read_text()) if f.is_file() else {}
-
-
-def _evidence_path() -> Path:
-    ws = Path(os.environ.get("VATES_WORKSPACE", str(Path.home() / "vates-workspace")))
-    target = os.environ.get("VATES_TARGET")
-    if not target:
-        p = VATES_HOME / "state" / "current-target"
-        target = p.read_text().strip() if p.is_file() else "unscoped"
-    return ws / target / "evidence" / "requests.jsonl"
 
 
 def headers_for(url: str, extra, origin=None, api=False) -> list[tuple[str, str]]:
@@ -119,10 +111,9 @@ def headers_for(url: str, extra, origin=None, api=False) -> list[tuple[str, str]
 
 
 def log(rec: dict) -> None:
-    p = _evidence_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with open(p, "a") as f:
-        f.write(json.dumps(rec) + "\n")
+    """Append to the engagement log. tools/evidence.py owns the path, so the
+    scripted lane and the browser lane cannot write to two different files."""
+    evidence.log(rec)
 
 
 def build_argparser(prog: str) -> argparse.ArgumentParser:
