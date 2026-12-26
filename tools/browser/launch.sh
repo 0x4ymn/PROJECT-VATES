@@ -70,8 +70,45 @@ ARGS=(
   --window-name="VATES-$PROFILE"
 )
 [ -n "${VATES_PROXY:-}" ] && ARGS+=( --proxy-server="$VATES_PROXY" --ignore-certificate-errors )
-[ -n "$START_URL" ] && ARGS+=( "$START_URL" )
+
+# The start URL is deliberately NOT passed on the command line.
+#
+# Two things were wrong with doing that. Chromium began loading the target in
+# the same moment it was loading the extension, so the first request of the
+# session could go out without the mandated researcher header — and the first
+# page is the one you are least likely to go back and check. And the URL was
+# never scope-checked: `vates browser launch A https://anything/` drove a real,
+# logged-in profile anywhere at all, which is the one thing scope exists to stop.
+#
+# Instead: come up blank, prove the header on the wire against this machine,
+# then navigate through the scoped, paced, logged CDP lane.
 
 echo "profile $PROFILE  ->  CDP 127.0.0.1:$PORT   data: $DATA_DIR"
+"$BROWSER" "${ARGS[@]}" &
+BROWSER_PID=$!
+
+# wait for the CDP endpoint rather than sleeping a guessed number of seconds
+for _ in $(seq 1 60); do
+  curl -fsS --max-time 1 "http://127.0.0.1:$PORT/json/version" >/dev/null 2>&1 && break
+  kill -0 "$BROWSER_PID" 2>/dev/null || { echo "browser exited during startup" >&2; exit 1; }
+  sleep 0.5
+done
+
+if ! python3 "$VATES_ROOT/tools/browser/verify_header.py" "$PORT"; then
+  echo >&2
+  echo "the researcher header is NOT reaching the wire from this profile." >&2
+  echo "Do not probe the target with it: unidentified traffic voids findings" >&2
+  echo "and breaks the programme's rules. Fix the extension, then relaunch." >&2
+  kill "$BROWSER_PID" 2>/dev/null || true
+  exit 1
+fi
+
+if [ -n "$START_URL" ]; then
+  echo "navigating to the start URL through the scoped lane"
+  python3 "$VATES_ROOT/tools/cdp/cdp.py" eval "$PROFILE" "location.href" \
+    --url "$START_URL" --settle 1 || {
+      echo "start URL refused or failed — the profile is up and blank" >&2; }
+fi
+
 echo "after login, verify the harness with:  vates cdp health $PROFILE"
-exec "$BROWSER" "${ARGS[@]}"
+wait "$BROWSER_PID"

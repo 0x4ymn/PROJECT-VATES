@@ -18,16 +18,17 @@ import sys
 from .embedder import get_embedder
 from .ingest import (MODEL_NOTES, MEMORY_JSONL, ingest_all, ingest_findings,
                      ingest_memory, ingest_model_notes, ingest_techniques,
-                     ingest_corpus)
+                     ingest_corpus, ingest_payloads)
 from .store import VectorStore
 
 
 def _ingest_one(store, source):
     fn = {"techniques": ingest_techniques, "memory": ingest_memory,
           "findings": ingest_findings, "model-notes": ingest_model_notes,
-          "corpus": ingest_corpus}.get(source)
+          "corpus": ingest_corpus, "payloads": ingest_payloads}.get(source)
     if not fn:
-        sys.exit(f"unknown source '{source}'")
+        sys.exit(f"unknown source '{source}' — known: "
+                 "techniques, memory, findings, model-notes, corpus, payloads")
     return {source: fn(store)}
 
 

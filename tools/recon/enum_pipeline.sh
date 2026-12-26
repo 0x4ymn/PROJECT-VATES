@@ -95,10 +95,17 @@ if [[ $TAKEOVER -eq 1 ]]; then
   echo "confirming subdomain takeovers across the top $TOP hosts (second-source)"
   python3 "$TK" "$PROG" --from-surface --top "$TOP" && RERANK=1
 fi
-if [[ $PHP2S -eq 1 ]]; then
+# php2shell_check.py is NOT shipped with VATES — the pipeline referenced a tool
+# that has never existed in this tree, so this step killed the run before the JS
+# mining and ranking stages that actually produce leads. A missing optional tool
+# is a skipped step, never a dead pipeline.
+if [[ $PHP2S -eq 1 && -f "$P2S" ]]; then
   echo
   echo "detecting PHP2Shell (CVE-2026-109618/109619) by version across the top $TOP hosts"
   python3 "$P2S" "$PROG" --from-surface --top "$TOP" && RERANK=1
+elif [[ $PHP2S -eq 1 ]]; then
+  echo
+  echo "skipping PHP2Shell version detection — $P2S is not installed"
 fi
 if [[ $MINEJS -eq 1 ]]; then
   echo

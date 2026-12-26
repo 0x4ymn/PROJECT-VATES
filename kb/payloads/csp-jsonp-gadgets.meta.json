@@ -1,0 +1,7 @@
+{
+  "title": "JSONP endpoints usable as CSP script-src gadgets",
+  "class": "csp-bypass",
+  "tags": "csp, jsonp, script-src, whitelist-bypass, xss, callback",
+  "use": "When a page ships a CSP whose script-src whitelists a third-party origin, look that origin up here. A JSONP endpoint on a whitelisted host turns the whitelist into arbitrary script execution, because the callback parameter is attacker-controlled. Match on the DOMAIN column against the CSP you captured, not on the vulnerability class.",
+  "origin": "upstream JSONP/CSP-gadget dataset, GPL-3.0 \u2014 see csp-jsonp-gadgets.LICENSE"
+}

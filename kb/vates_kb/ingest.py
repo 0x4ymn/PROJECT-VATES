@@ -371,6 +371,66 @@ def ingest_corpus(store: VectorStore) -> int:
     return store.upsert(chunks)
 
 
+def ingest_payloads(store: VectorStore) -> int:
+    """Index the payload sets that SHIP with VATES, under source='payload'.
+
+    These lived in kb/payloads/ and were only ever indexed if someone happened
+    to run `vates kb payload-add` by hand. A fresh install therefore answered
+    `vates kb search --source payload` with nothing at all, while the files sat
+    on disk — the worst kind of empty result, because it reads as "VATES has no
+    payloads for this" rather than "nobody ran the indexer".
+
+    A `<name>.meta.json` beside the file supplies class/tags/use/origin; without
+    one the filename is the title and the set is generic.
+    """
+    root = REPO_ROOT / "payloads"
+    chunks = []
+    if root.is_dir():
+        for f in sorted(root.iterdir()):
+            if f.suffix.lower() not in {".tsv", ".txt", ".lst", ".csv"}:
+                continue
+            meta = {}
+            mf = f.with_suffix(".meta.json")
+            if mf.is_file():
+                try:
+                    meta = json.loads(mf.read_text())
+                except Exception:
+                    meta = {}
+            total, head = 0, []
+            try:
+                with open(f, errors="replace") as fh:
+                    for i, ln in enumerate(fh):
+                        total += 1
+                        if i < 60:
+                            head.append(ln.rstrip("\n"))
+            except Exception:
+                continue
+            vclass = str(meta.get("class", "")).lower()
+            title = meta.get("title") or f.name
+            lic = f.with_suffix(".LICENSE")
+            text = (f"PAYLOADS: {title}\nClass: {vclass}\n"
+                    f"Context/tags: {meta.get('tags', '')}\n"
+                    f"Use-case: {meta.get('use', '')}\nCount: {total}\n"
+                    f"Path: {f}\nSource: {meta.get('origin', 'bundled with VATES')}\n"
+                    f"Licence: {lic.name if lic.is_file() else 'see repo LICENSE'}\n"
+                    f"Sample payloads:\n" + "\n".join(head))
+            chunks.append({
+                "id": _sid("payload", str(f)), "source": "payload",
+                "kind": f"payload-{vclass or 'generic'}", "program": None,
+                "ref": str(f), "title": title,
+                "text": text[:8000],
+                "metadata": {"path": str(f), "count": total, "class": vclass,
+                             "tags": meta.get("tags"), "use": meta.get("use"),
+                             "origin": meta.get("origin"), "bundled": True},
+            })
+    print(f"[ingest] payloads: {len(chunks)} sets")
+    # Only the BUNDLED sets are rebuilt here. A set a hunter added by hand with
+    # `vates kb payload-add` points outside this tree and must survive a reindex.
+    for c in chunks:
+        store.db.execute("DELETE FROM chunks WHERE id=?", (c["id"],))
+    return store.upsert(chunks) if chunks else 0
+
+
 def ingest_all(store: VectorStore | None = None) -> dict:
     store = store or VectorStore()
     res = {
@@ -379,6 +439,7 @@ def ingest_all(store: VectorStore | None = None) -> dict:
         "findings": ingest_findings(store),
         "model-notes": ingest_model_notes(store),
         "corpus": ingest_corpus(store),
+        "payloads": ingest_payloads(store),
     }
     return res
 
