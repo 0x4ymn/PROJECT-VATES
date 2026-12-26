@@ -63,20 +63,57 @@ def load_scope(target: str | None = None) -> dict:
     return json.loads(f.read_text())
 
 
-def host_allowed(host: str, scope: dict) -> bool:
+def clean_host(host: str | None) -> str | None:
+    """Normalise a hostname, or return None if it must not be compared at all.
+
+    A hostname carrying percent-escapes or non-ASCII is refused rather than
+    decoded. Whatever we compare is not necessarily what the HTTP client
+    resolves: curl will happily unescape `pay%2Eacme.com` into an EXCLUDED host
+    after our check has passed it, and an IDN homograph compares unequal to the
+    ASCII name it imitates. Refusing is the only answer that cannot be wrong.
+    """
     if not host:
+        return None
+    h = host.strip().lower().rstrip(".")
+    if not h or "%" in h or any(ord(c) > 127 for c in h):
+        return None
+    return h
+
+
+def _covers(host: str, entry: str) -> bool:
+    """True if `entry` names `host` itself or any domain beneath it.
+
+    `*.corp.acme.com` and `corp.acme.com` are treated the same here. For an
+    EXCLUSION that breadth is the point: if the apex is out of bounds, so is
+    everything under it.
+    """
+    e = entry.strip().lower().rstrip(".").lstrip("*").lstrip(".")
+    if not e:
         return False
-    host = host.lower().rstrip(".")
-    if host in {h.lower() for h in scope.get("excluded", [])}:
+    return host == e or host.endswith("." + e)
+
+
+def host_allowed(host: str, scope: dict) -> bool:
+    h = clean_host(host)
+    if h is None:
         return False
-    if host in {h.lower() for h in scope.get("hosts", [])}:
+
+    # Exclusions are checked FIRST and cover subdomains, so an excluded host
+    # cannot be re-admitted by a wildcard that happens to sit above it.
+    for e in scope.get("excluded", []):
+        if _covers(h, e):
+            return False
+
+    # An explicit host grants exactly itself — never its subdomains.
+    if h in {x.strip().lower().rstrip(".") for x in scope.get("hosts", [])}:
         return True
+
     for w in scope.get("wildcards", []):
-        w = w.lower().lstrip("*").lstrip(".")
+        w = w.strip().lower().rstrip(".").lstrip("*").lstrip(".")
         if not w:
             continue
         # one or more labels under w, and never w itself
-        if host.endswith("." + w) and host != w:
+        if h.endswith("." + w) and h != w:
             return True
     return False
 
@@ -85,6 +122,11 @@ def check(url: str, target: str | None = None) -> str:
     """Return the hostname if in scope, else raise ScopeRefusal."""
     host = urlparse(url).hostname
     scope = load_scope(target)
+    if clean_host(host) is None:
+        raise ScopeRefusal(
+            f"SCOPE REFUSAL: refusing hostname {host!r} — it is percent-encoded "
+            f"or non-ASCII, and may resolve to a different host than the one "
+            f"checked. Nothing was sent.")
     if not host_allowed(host, scope):
         raise ScopeRefusal(
             f"SCOPE REFUSAL: {host} is not in scope for "
