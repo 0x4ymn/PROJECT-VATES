@@ -138,7 +138,7 @@ class Battery:
 # process-safety: NEVER `pkill -f <pattern>` from a battery — the pattern matches your own
 # shell's cmdline. Use kill_by_comm (matches /proc/<pid>/comm exactly).
 def kill_by_comm(comm_name: str, sig: int = 9):
-    import os, signal
+    import os
     killed = []
     for pid in os.listdir("/proc"):
         if not pid.isdigit():

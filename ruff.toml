@@ -1,0 +1,35 @@
+# Lint config for VATES's own code.
+#
+# vendor/, kb/corpus/ and skills/geoint/ are third-party trees checked in
+# verbatim. Linting them would mean either editing other people's code or
+# drowning real findings in noise, so CI only judges the files this repo
+# actually authors.
+#
+# The selection below is deliberately a DEFECT gate, not a style gate. It
+# catches undefined names, unused imports and variables, mutable default
+# arguments, bare excepts and shadowed loop variables — things that are wrong.
+# It does not enforce cosmetic uniformity on probe scripts that work: the
+# compact `import a, b` / semicolon / %-format style in the tooling is
+# intentional and rewriting it would risk live instruments for no gain.
+
+line-length = 100
+target-version = "py39"
+
+exclude = [
+    "vendor",
+    "kb/corpus",
+    "skills/geoint",
+]
+
+[lint]
+select = [
+    "F",     # pyflakes — undefined names, unused imports/variables: real bugs
+    "B",     # bugbear — mutable defaults, bare except, shadowed loop vars
+    "E9",    # syntax / IO errors
+    "UP024", # aliased OSError
+    "UP015", # redundant open() modes
+]
+
+[lint.per-file-ignores]
+# The secret/scope detectors contain the very patterns they hunt for.
+"hooks/*" = ["F401"]

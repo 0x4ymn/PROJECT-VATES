@@ -252,7 +252,7 @@ def parse(ndjson_path, prog=""):
 
     # suspected CVEs from tech+version heuristics (only where not already confirmed)
     rules = load_cve_rules(prog)
-    for h, b in H.items():
+    for _h, b in H.items():
         for prod, ver in b["techv"]:
             for cid, sev in suspected_cves(prod, ver, rules):
                 if cid not in b["cves"]:
@@ -263,7 +263,7 @@ def parse(ndjson_path, prog=""):
 def score(H):
     # cluster signature -> count, to penalize farms of identical clones
     sig_count = {}
-    for h, b in H.items():
+    for _h, b in H.items():
         sig = (tuple(sorted(b["status"])), b["title"], b["server"])
         sig_count[sig] = sig_count.get(sig, 0) + 1
     sig_seen = {}
@@ -589,7 +589,7 @@ def main():
     n = write_surface_map(prog, ranked, roots, os.path.basename(os.path.dirname(nd)))
     k = promote_leads(prog, ranked, roots, top)
     print("ranked %d hosts -> STATE/SURFACE_MAP.md ; promoted top %d -> STATE/LEADS.md" % (n, k))
-    for s, h, b, why in ranked[:min(10, len(ranked))]:
+    for s, h, _b, why in ranked[:min(10, len(ranked))]:
         print("  %6s  %s  [%s]" % (s, h, "; ".join(why)[:60]))
 
 

@@ -298,7 +298,7 @@ def cmd_install(a) -> int:
         return 0
 
     if a.no_run:
-        print(f"\n  Cloned only, as asked. Run its installer yourself:")
+        print("\n  Cloned only, as asked. Run its installer yourself:")
         print(f"    cd {dest} && ./install.sh")
     else:
         print("\n  Handing over to ARTEX's own installer. It will ask its own")

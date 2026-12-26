@@ -73,7 +73,7 @@ def build(prog, troot, title):
          "## Affected", "- Program/scope: %s" % (host or prog), "- Target: <exact URL/endpoint>", "",
          "## Steps to reproduce"]
     if evs:
-        for i, (fn, why, repro) in enumerate(evs, 1):
+        for i, (_fn, why, repro) in enumerate(evs, 1):
             L.append("%d. (%s) %s" % (i, why or "captured", ""))
             if repro:
                 L.append("   ```\n   %s\n   ```" % repro.replace("\n", "\n   "))

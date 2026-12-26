@@ -14,7 +14,6 @@ so the index always reflects the latest run.
 """
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
 

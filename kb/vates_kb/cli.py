@@ -14,7 +14,6 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 
 from .embedder import get_embedder
 from .ingest import (MODEL_NOTES, MEMORY_JSONL, ingest_all, ingest_findings,
@@ -125,11 +124,11 @@ def cmd_wordlist_add(args):
     """Index a curated wordlist into the RAG (source='wordlist') so the model can
     semantically find the right list for a tech stack / vuln context. Stores the
     list's PATH + metadata + a sample (not the whole list)."""
-    import hashlib, os
+    import os
     from .ingest import _sid
     store = VectorStore()
     path = args.path
-    lines = total = 0; sample = ""
+    total = 0; sample = ""
     if os.path.isfile(path):
         try:
             with open(path, errors="replace") as f:

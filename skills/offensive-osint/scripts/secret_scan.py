@@ -150,9 +150,9 @@ def scan_path(path: str):
         if os.path.getsize(path) > 10 * 1024 * 1024:
             print(f"[warning] skipped (>10MB, NOT scanned): {path}", file=sys.stderr)
             return
-        with open(path, "r", errors="replace") as fh:
+        with open(path, errors="replace") as fh:
             yield from scan_text(fh.read(), source=path)
-    except (OSError, IOError) as e:
+    except OSError as e:
         # Missing/unreadable path must not be mistaken for "no secrets found".
         print(f"[warning] could not read (skipped): {path} ({e})", file=sys.stderr)
         return

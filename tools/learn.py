@@ -241,7 +241,7 @@ def cmd_emit(a) -> int:
                 ex["domains"].append(d)
         print(f"reinforced [{ex['kind']}] seen={ex['seen']}  {ex['text'][:70]}")
         if ex["id"] != rec["id"]:
-            print(f"    (merged into an earlier wording of the same lesson)")
+            print("    (merged into an earlier wording of the same lesson)")
     else:
         rec.update({"seen": 1, "first": time.time(), "last": time.time(),
                     "promoted": False,
