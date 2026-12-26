@@ -1,19 +1,19 @@
 ---
 name: cbh-scope
-description: "Mandatory pre-flight scope check — verify an asset is in scope BEFORE any HTTP touch. Deterministic (deny-wins, default-deny) via engine/scope.py against the engagement's scope.md. Blocks out-of-scope testing. Usage: /scope <asset> [<asset> ...]"
+description: "Mandatory pre-flight scope check — verify an asset is in scope BEFORE any HTTP touch. Deterministic (deny-wins, default-deny) via vendor/claude-bughunter/engine/scope.py against the engagement's scope.md. Blocks out-of-scope testing. Usage: /scope <asset> [<asset> ...]"
 ---
 
 # /scope
 
 The mandatory pre-flight gate. Verify a host or URL is in scope **before** any
-active testing. Scope is enforced in **code** (`engine/scope.py`), not by LLM
+active testing. Scope is enforced in **code** (`vendor/claude-bughunter/engine/scope.py`), not by LLM
 judgment — deny wins, default deny.
 
 ## What This Does
 
 1. Loads in-scope / out-of-scope patterns from the engagement's `scope.md`
    (the `hunt` scaffold creates it) or from inline patterns.
-2. Checks each asset deterministically with `engine/scope.py`:
+2. Checks each asset deterministically with `vendor/claude-bughunter/engine/scope.py`:
    - apex `acme.com` → the apex **and** any subdomain
    - `*.acme.com` → any subdomain (NOT the bare apex)
    - `api.acme.com` → that exact host

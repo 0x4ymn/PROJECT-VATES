@@ -23,9 +23,19 @@ Source map exposing TypeScript source = see all API routes, auth logic, secrets.
 
 ## Phase 1 — Quick Wins (Run First)
 
+The loop variable is `CANDIDATE`, never `PATH`. Assigning to `PATH` in a shell
+loop overwrites the executable search path, so from the second iteration on
+`curl`, `head` and `wc` are not found and every probe reports nothing — which
+reads exactly like a clean target. This skill shipped that bug in three loops.
+
+Send these through `vates req` when you have one: it scope-checks the host,
+shares the machine-wide pacing clock, attaches the mandated researcher header
+and logs the exchange as evidence. Raw `curl` does none of those, and firing
+these back-to-back with no shared clock is how an egress IP gets WAF-blocked.
+
 ```bash
 # These 10 requests take <30 seconds and often yield Critical findings
-for PATH in \
+for CANDIDATE in \
   "/.env" \
   "/.env.production" \
   "/.env.local" \
@@ -36,9 +46,9 @@ for PATH in \
   "/openapi.json" \
   "/api/openapi.json" \
   "/api-docs"; do
-  STATUS=$(curl -s -o /tmp/sl_test -w "%{http_code}" "https://$TARGET$PATH")
+  STATUS=$(curl -s -o /tmp/sl_test -w "%{http_code}" "https://$TARGET$CANDIDATE")
   if [ "$STATUS" = "200" ]; then
-    echo "[+] HIT: https://$TARGET$PATH"
+    echo "[+] HIT: https://$TARGET$CANDIDATE"
     head -5 /tmp/sl_test
     echo "---"
   fi
@@ -132,10 +142,10 @@ SWAGGER_PATHS=(
   "/graphql/schema.json"
 )
 
-for PATH in "${SWAGGER_PATHS[@]}"; do
-  STATUS=$(curl -s -o /tmp/swagger_test -w "%{http_code}" "https://$TARGET$PATH")
+for CANDIDATE in "${SWAGGER_PATHS[@]}"; do
+  STATUS=$(curl -s -o /tmp/swagger_test -w "%{http_code}" "https://$TARGET$CANDIDATE")
   if [ "$STATUS" = "200" ]; then
-    echo "[+] Found: https://$TARGET$PATH"
+    echo "[+] Found: https://$TARGET$CANDIDATE"
     # Extract all API paths from swagger
     python3 -c "
 import sys, json
@@ -194,10 +204,10 @@ DEBUG_PATHS=(
   "/Dockerfile" "/docker-compose.yml" "/.dockerenv"
 )
 
-for PATH in "${DEBUG_PATHS[@]}"; do
-  STATUS=$(curl -s -o /tmp/debug_test -w "%{http_code}" "https://$TARGET$PATH")
+for CANDIDATE in "${DEBUG_PATHS[@]}"; do
+  STATUS=$(curl -s -o /tmp/debug_test -w "%{http_code}" "https://$TARGET$CANDIDATE")
   if [ "$STATUS" = "200" ]; then
-    echo "[+] Found: https://$TARGET$PATH ($STATUS, $(wc -c < /tmp/debug_test) bytes)"
+    echo "[+] Found: https://$TARGET$CANDIDATE ($STATUS, $(wc -c < /tmp/debug_test) bytes)"
     head -3 /tmp/debug_test
     echo "---"
   fi

@@ -238,6 +238,38 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
                         f"keep the lesson, drop the case")
                     break
 
+        # ---- shipped-shell-snippet defects -------------------------------
+        # The commands and skills are instructions a model will execute
+        # verbatim. A broken snippet here is not a typo; it is a probe that
+        # silently reports nothing and reads as a clean target.
+        SNIPPETS = [
+            (r"\bfor\s+PATH\s+in\b",
+             "uses PATH as a loop variable, which overwrites the shell's "
+             "executable search path — every command after the first "
+             "iteration fails to resolve and the step reports no hits"),
+            (r"^\s*python3\s+engine/",
+             "runs python3 engine/..., a path that does not exist in this "
+             "repo (the vendored tree is vendor/claude-bughunter/engine/)"),
+        ]
+        for rel in files:
+            if rel.startswith(("vendor/", "kb/corpus/")) or rel == "tools/doctor.py":
+                continue
+            if not rel.startswith(("commands/", "skills/", "tools/")):
+                continue
+            p_ = root / rel
+            if not p_.is_file() or p_.is_symlink() or p_.stat().st_size > 2_000_000:
+                continue
+            try:
+                body = p_.read_text(errors="ignore")
+            except Exception:
+                continue
+            for rx, why in SNIPPETS:
+                m = _re2.search(rx, body, _re2.M)
+                if m:
+                    failures.append(f"broken shell snippet in {rel}: "
+                                    f"'{m.group(0).strip()}' — {why}")
+                    break
+
     if not strict_paths_only:
         for rel in files:
             p = root / rel

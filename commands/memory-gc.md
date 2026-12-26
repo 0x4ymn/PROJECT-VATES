@@ -22,7 +22,7 @@ Garbage-collect the autopilot ledger (`~/.claude/bughunter/memory/`). Reports cu
 The agent shells out to, from the repo root:
 
 ```bash
-python3 engine/memory.py --gc [--rotate] [--purge-backups] [--dir PATH] [--max-mb N]
+python3 vendor/claude-bughunter/engine/memory.py --gc [--rotate] [--purge-backups] [--dir PATH] [--max-mb N]
 ```
 
 ## Defaults

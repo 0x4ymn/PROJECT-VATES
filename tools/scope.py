@@ -134,10 +134,55 @@ def check(url: str, target: str | None = None) -> str:
     return host
 
 
-if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        sys.exit("usage: scope.py <url> [target]")
+def _cli(argv: list[str]) -> int:
+    """Check one or more assets. Exit 1 if ANY is refused.
+
+    This is the same function every sender calls — deliberately. A pre-flight
+    check that consults a different implementation from the one enforcing at
+    send time can tell you IN SCOPE and then refuse the request, or worse, the
+    other way round.
+
+    Takes URLs or bare hostnames, because a scope list is written in hostnames
+    and nobody should have to paste a scheme onto one to check it.
+    """
+    if not argv:
+        print("usage: scope.py <url|host> [more...] [--target NAME]", file=sys.stderr)
+        return 2
+    target = None
+    assets = []
+    it = iter(argv)
+    for arg in it:
+        if arg == "--target":
+            target = next(it, None)
+        else:
+            assets.append(arg)
+    if not assets:
+        print("no assets given", file=sys.stderr)
+        return 2
+
     try:
-        print(f"IN SCOPE: {check(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)}")
+        scope = load_scope(target)
     except ScopeRefusal as e:
-        sys.exit(str(e))
+        print(str(e), file=sys.stderr)
+        return 2
+
+    print(f"scope: {scope.get('target', '?')}"
+          f"  ({len(scope.get('hosts', []))} hosts, "
+          f"{len(scope.get('wildcards', []))} wildcards, "
+          f"{len(scope.get('excluded', []))} excluded)")
+    if scope.get("notes"):
+        print(f"notes: {scope['notes']}")
+    bad = 0
+    for a in assets:
+        url = a if "//" in a else f"https://{a}"
+        try:
+            host = check(url, target)
+            print(f"  IN SCOPE   {host}")
+        except ScopeRefusal as e:
+            bad += 1
+            print(f"  REFUSED    {a}\n             {e}")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(_cli(sys.argv[1:]))

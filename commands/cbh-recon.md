@@ -200,7 +200,7 @@ echo "[+] Takeover candidates: $(grep -i "VULNERABLE\|takeover" recon/$TARGET/su
 
 ```bash
 # Check highest-value forgotten files — run before any crawling
-for PATH in "/.env" "/.env.production" "/.env.local" "/.git/HEAD" \
+for CANDIDATE in "/.env" "/.env.production" "/.env.local" "/.git/HEAD" \
             "/swagger.json" "/api/swagger.json" "/openapi.json" "/api-docs" \
             "/v1/swagger.json" "/v2/swagger.json" "/api/v1/swagger.json" \
             "/.git/config" "/package.json" "/composer.json" \
@@ -208,10 +208,10 @@ for PATH in "/.env" "/.env.production" "/.env.local" "/.git/HEAD" \
             "/telescope" "/horizon" "/laravel-filemanager" \
             "/build-info.json" "/info.json" "/version.json" \
             "/.DS_Store" "/crossdomain.xml" "/clientaccesspolicy.xml"; do
-  STATUS=$(curl -s -o /tmp/sl_recon -w "%{http_code}" --max-time 5 "https://$TARGET$PATH" 2>/dev/null)
+  STATUS=$(curl -s -o /tmp/sl_recon -w "%{http_code}" --max-time 5 "https://$TARGET$CANDIDATE" 2>/dev/null)
   if [ "$STATUS" = "200" ]; then
     SIZE=$(wc -c < /tmp/sl_recon)
-    echo "[+] HIT $STATUS ($SIZE bytes): https://$TARGET$PATH"
+    echo "[+] HIT $STATUS ($SIZE bytes): https://$TARGET$CANDIDATE"
   fi
 done > recon/$TARGET/source-leaks.txt 2>&1
 cat recon/$TARGET/source-leaks.txt

@@ -12,6 +12,7 @@
 #   vates kb ingest [--source S]    re-index after editing kb/
 #   vates kb stats|record|payload-add
 #
+#   vates scope <host|url> [...]    pre-flight: is this asset in scope?
 #   vates req <url> [...]           the standard scoped+paced+logged sender
 #   vates req-dup <url> [...]       duplicate / ordered headers (--selftest first)
 #
@@ -106,6 +107,7 @@ JSON
     esac
     ;;
 
+  scope)    exec "$PY" "$VATES_ROOT/tools/scope.py" "$@" ;;
   req)      exec "$PY" "$VATES_ROOT/tools/req.py" "$@" ;;
   req-dup)  exec "$PY" "$VATES_ROOT/tools/req_dup.py" "$@" ;;
   pace)     exec "$PY" "$VATES_ROOT/tools/pace.py" "$@" ;;

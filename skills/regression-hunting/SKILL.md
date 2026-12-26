@@ -30,7 +30,7 @@ tested yet.
 
 The diff itself is **not** LLM judgment — it's a pure function over two JSON manifests
 (`engine/diff.py`, unit-tested in `engine/test_diff.py`), the same trust model as
-`engine/scope.py`. The LLM layer only decides *what to do* with the diff, never whether
+`vendor/claude-bughunter/engine/scope.py`. The LLM layer only decides *what to do* with the diff, never whether
 something changed.
 
 ```bash

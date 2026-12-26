@@ -198,9 +198,24 @@ echo "[+] Takeover candidates: $(grep -i "VULNERABLE\|takeover" recon/$TARGET/su
 
 ### Step 8: Source Leak Quick Wins (30 seconds, often Critical)
 
+Every request below goes through `vates req`, which scope-checks the host,
+takes the machine-wide pacing lock, attaches the programme's mandated
+researcher header and writes the exchange to `evidence/requests.jsonl`. Raw
+`curl` in this step did none of those four things — and 26 paths fired
+back-to-back with no shared clock is exactly the pattern that has WAF-blocked
+an egress IP here before, costing a night's work.
+
 ```bash
-# Check highest-value forgotten files — run before any crawling
-for PATH in "/.env" "/.env.production" "/.env.local" "/.git/HEAD" \
+# Confirm the host is in scope ONCE, loudly, before the loop.
+vates scope "$TARGET" || { echo "out of scope — stopping"; return 2>/dev/null || exit 1; }
+
+mkdir -p "recon/$TARGET"
+
+# NOTE: the loop variable is CANDIDATE, not PATH. Using PATH here overwrote the
+# shell's executable search path on the first iteration, after which curl, grep
+# and wc could not be found — so this step reported "no hits" on every target,
+# which reads exactly like a clean result.
+for CANDIDATE in "/.env" "/.env.production" "/.env.local" "/.git/HEAD" \
             "/swagger.json" "/api/swagger.json" "/openapi.json" "/api-docs" \
             "/v1/swagger.json" "/v2/swagger.json" "/api/v1/swagger.json" \
             "/.git/config" "/package.json" "/composer.json" \
@@ -208,23 +223,33 @@ for PATH in "/.env" "/.env.production" "/.env.local" "/.git/HEAD" \
             "/telescope" "/horizon" "/laravel-filemanager" \
             "/build-info.json" "/info.json" "/version.json" \
             "/.DS_Store" "/crossdomain.xml" "/clientaccesspolicy.xml"; do
-  STATUS=$(curl -s -o /tmp/sl_recon -w "%{http_code}" --max-time 5 "https://$TARGET$PATH" 2>/dev/null)
-  if [ "$STATUS" = "200" ]; then
-    SIZE=$(wc -c < /tmp/sl_recon)
-    echo "[+] HIT $STATUS ($SIZE bytes): https://$TARGET$PATH"
-  fi
-done > recon/$TARGET/source-leaks.txt 2>&1
-cat recon/$TARGET/source-leaks.txt
+  vates req "https://$TARGET$CANDIDATE" --tag "recon-source-leak"
+done | tee "recon/$TARGET/source-leaks.txt"
 
-# Check source maps on main JS bundles
-BUILD_ID=$(curl -s "https://$TARGET/" 2>/dev/null | grep -oP '"buildId":"\K[^"]+')
-[ -n "$BUILD_ID" ] && echo "[+] Next.js Build ID: $BUILD_ID" | tee -a recon/$TARGET/source-leaks.txt
+# Read the hits back out of the evidence log rather than re-requesting them.
+python3 - "$TARGET" <<'PYEOF' | tee -a "recon/$TARGET/source-leaks.txt"
+import json, os, sys, pathlib
+ws = pathlib.Path(os.environ.get("VATES_WORKSPACE", pathlib.Path.home() / "vates-workspace"))
+log = ws / sys.argv[1] / "evidence" / "requests.jsonl"
+for line in log.read_text().splitlines() if log.is_file() else []:
+    try:
+        r = json.loads(line)
+    except Exception:
+        continue
+    if r.get("tag") == "recon-source-leak" and r.get("status") == 200:
+        print(f"[+] HIT 200 ({r.get('len')} bytes): {r['url']}")
+PYEOF
 
-# Grab main JS and check for sourceMappingURL
-curl -s "https://$TARGET/" | grep -oP 'src="(/[^"]*\.js)"' | while read js; do
-  MAP=$(curl -s "https://$TARGET${js}" 2>/dev/null | tail -1 | grep -oP 'sourceMappingURL=\K\S+')
-  [ -n "$MAP" ] && echo "[+] Source map: $TARGET${js}.map" | tee -a recon/$TARGET/source-leaks.txt
-done
+# Source maps on the main bundle — same lane, same clock.
+vates req "https://$TARGET/" --raw --tag recon-index > "recon/$TARGET/index.html"
+grep -oP 'src="(/[^"]*\.js)"' "recon/$TARGET/index.html" | grep -oP '/[^"]*\.js' | sort -u | while read -r js; do
+  vates req "https://$TARGET$js" --raw --tag recon-bundle \
+    | tail -c 2000 | grep -oP 'sourceMappingURL=\K\S+' \
+    | sed "s|^|[+] Source map: $TARGET$js -> |"
+done | tee -a "recon/$TARGET/source-leaks.txt"
+
+grep -oP '"buildId":"\K[^"]+' "recon/$TARGET/index.html" \
+  | sed 's/^/[+] Next.js Build ID: /' | tee -a "recon/$TARGET/source-leaks.txt"
 ```
 
 ### Step 9: DNS & TLS Quick Checks
@@ -243,9 +268,10 @@ for NS in $(dig NS $TARGET +short 2>/dev/null); do
   [ -n "$AXFR" ] && echo "[CRITICAL] AXFR SUCCESS via $NS" | tee recon/$TARGET/axfr.txt && echo "$AXFR" >> recon/$TARGET/axfr.txt
 done
 
-# HSTS check on main domain
-HSTS=$(curl -sI "https://$TARGET/" | grep -i "strict-transport-security")
-[ -z "$HSTS" ] && echo "[!] MISSING HSTS: $TARGET" | tee -a recon/$TARGET/dns-issues.txt
+# HSTS check on main domain — through the scoped, paced, logged sender.
+# (dig above is DNS only: it sends nothing to the target and needs no gate.)
+vates req "https://$TARGET/" --tag recon-hsts | grep -qi "strict-transport-security" \
+  || echo "[!] MISSING HSTS: $TARGET" | tee -a recon/$TARGET/dns-issues.txt
 
 echo "[+] DNS/TLS issues: $(wc -l < recon/$TARGET/dns-issues.txt 2>/dev/null || echo 0)"
 ```
