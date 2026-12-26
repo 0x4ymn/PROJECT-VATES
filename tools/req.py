@@ -52,8 +52,39 @@ VATES_HOME = Path(os.environ.get("VATES_HOME", str(Path.home() / ".vates")))
 
 
 def _config() -> dict:
+    """Global config, with the CURRENT TARGET's scope file layered on top.
+
+    The researcher-identification header is per-PROGRAM, not per-machine:
+    Intigriti wants X-Intigriti-Username, HackerOne wants its own, and the
+    value differs per program. A single global header would quietly send the
+    wrong programme's handle to the wrong target — which voids a finding just
+    as surely as sending none. So the scope file wins when it names one.
+
+    In a scope file, write either form:
+        "researcher_header": {"name": "X-Intigriti-Username", "value": "..."}
+        "headers": {"X-Intigriti-Username": "..."}
+    """
     f = VATES_HOME / "config.json"
-    return json.loads(f.read_text()) if f.is_file() else {}
+    cfg = json.loads(f.read_text()) if f.is_file() else {}
+    try:
+        from scope import load_scope
+        sc = load_scope()
+    except Exception:
+        return cfg
+    rh = sc.get("researcher_header")
+    if not rh:
+        hs = sc.get("headers") or {}
+        if len(hs) == 1:
+            k, v = next(iter(hs.items()))
+            rh = {"name": k, "value": v}
+        elif hs:
+            # several — attach them all, first as the named one
+            items = list(hs.items())
+            rh = {"name": items[0][0], "value": items[0][1]}
+            cfg["extra_headers"] = items[1:]
+    if rh and rh.get("name") and rh.get("value"):
+        cfg["researcher_header"] = rh
+    return cfg
 
 
 def _evidence_path() -> Path:
@@ -105,6 +136,8 @@ def headers_for(url: str, extra, origin=None, api=False) -> list[tuple[str, str]
     rh = cfg.get("researcher_header")
     if rh and rh.get("name") and rh.get("value"):
         h.append((rh["name"], rh["value"]))
+    for k, v in cfg.get("extra_headers") or []:
+        h.append((k, v))
 
     for kv in extra or []:
         k, _, v = kv.partition(":")

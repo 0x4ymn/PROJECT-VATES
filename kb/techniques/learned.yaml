@@ -81,3 +81,18 @@ techniques:
       Learned in the field and reinforced 1x. Confirm it still holds on
       the stack in front of you before relying on it.
     refs: [field-learned]
+
+  - id: learned-deadend-e5f24ab1
+    class: general
+    title: "a redirect whose destination origin is derived from the referrer is not an open redirect, however broken the..."
+    severity: informational
+    payout: "n/a"
+    tags: [deadend, learned]
+    technique: >
+      a redirect whose destination origin is derived from the referrer is not an open redirect, however broken the comparison looks in source. Run a no-referrer control first: if the link, sent with no referrer the way an emailed or posted link arrives, lands on the vendor's own host, the only reachable origin is one the attacker already controls and already had the visitor on — no origin-crossing a plain anchor tag does not already give. Kill it before writing the report.
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]

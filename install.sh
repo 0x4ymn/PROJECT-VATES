@@ -42,7 +42,7 @@ fi
 say "installing python dependencies"
 "$VENV/bin/pip" install --quiet --upgrade pip
 "$VENV/bin/pip" install --quiet -r "$VATES_ROOT/kb/requirements.txt"
-"$VENV/bin/pip" install --quiet curl_cffi websocket-client
+"$VENV/bin/pip" install --quiet -r "$VATES_ROOT/tools/requirements.txt"
 
 # ---------------------------------------------------------------- 4. config
 CFG="$VATES_HOME/config.json"

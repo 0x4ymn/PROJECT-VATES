@@ -1,0 +1,9 @@
+# VATES sender
+#
+# curl_cffi is not optional. It impersonates a real Chrome TLS (JA3) and
+# HTTP/2 fingerprint. Akamai, Cloudflare and several other edges drop stock
+# python-requests/httpx outright, so without this the rig returns 403s and
+# timeouts that read as "the target is down" when it is perfectly healthy —
+# an instrument fault that manufactures false negatives.
+curl_cffi>=0.6
+websocket-client>=1.6
