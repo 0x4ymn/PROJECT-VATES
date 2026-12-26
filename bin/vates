@@ -20,6 +20,9 @@
 #   vates cdp health <A|B>          harness self-test — run before trusting a null
 #   vates cdp eval <A|B> "<js>"     evaluate JS in the live tab
 #
+#   vates artex status              is the ARTEX recorder up and configured
+#   vates artex push                mirror this target's traffic into ARTEX
+#
 #   vates learn emit "<SIGNAL>"     record a lesson (INSTINCT/DEADEND/CHAIN/PITFALL)
 #   vates learn list [--pending]    what has been learned, and what is waiting
 #   vates learn promote             reinforced lessons -> kb/techniques/learned.yaml
@@ -36,7 +39,7 @@ PY="${VATES_PYTHON:-$VATES_HOME/.venv/bin/python}"
 [ -x "$PY" ] || PY="$(command -v python3)"
 
 die() { echo "vates: $*" >&2; exit 1; }
-usage() { sed -n '2,28p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,31p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
 
 cmd="${1:-}"; shift || true
 
@@ -105,6 +108,7 @@ JSON
     esac
     ;;
 
+  artex)    exec "$PY" "$VATES_ROOT/tools/artex.py" "$@" ;;
   learn)    exec "$PY" "$VATES_ROOT/tools/learn.py" "$@" ;;
 
   method)

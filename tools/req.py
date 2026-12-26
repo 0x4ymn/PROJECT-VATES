@@ -130,6 +130,8 @@ def build_argparser(prog: str) -> argparse.ArgumentParser:
     p.add_argument("--raw", action="store_true")
     p.add_argument("--tag", default="")
     p.add_argument("--maxbody", type=int, default=600)
+    p.add_argument("--logbody", type=int, default=4000,
+                   help="response bytes kept in the evidence log")
     p.add_argument("--pace", type=float, default=None)
     return p
 
@@ -149,10 +151,22 @@ def send(a, pairs, tool="req"):
         sys.exit(f"ERROR {type(e).__name__}: {e}")
     dt = int((time.time() - t0) * 1000)
 
-    log({"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": tool, "tag": a.tag,
-         "method": a.X, "url": a.url, "req_headers": pairs, "body": a.d,
-         "status": r.status_code, "ms": dt, "resp_headers": dict(r.headers),
-         "len": len(r.content), "paced_s": round(waited, 2)})
+    rec = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": tool, "tag": a.tag,
+           "method": a.X, "url": a.url, "req_headers": pairs, "body": a.d,
+           "status": r.status_code, "ms": dt, "resp_headers": dict(r.headers),
+           "len": len(r.content), "paced_s": round(waited, 2),
+           # kept for the evidence trail and for the ARTEX mirror; capped so a
+           # large download cannot bloat the log into uselessness
+           "resp_body": r.text[:a.logbody]}
+    log(rec)
+    if os.environ.get("VATES_ARTEX_LIVE") == "1":
+        # best-effort: a recorder outage must never cost a probe
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from artex import send_live
+            send_live(rec)
+        except Exception:
+            pass
 
     if a.raw:
         sys.stdout.write(r.text)

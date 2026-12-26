@@ -18,6 +18,8 @@ model-notes.md
 .profile-*
 cookies.txt
 cookies.json
+artex.token
+artex.watermark
 *.pem
 *.key
 id_rsa*

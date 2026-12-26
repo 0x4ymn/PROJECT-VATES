@@ -110,6 +110,23 @@ blocked (with the blocker). Record triage outcomes against each finding,
 including the wording. A "duplicate" close tells you the vendor already knows
 that component, which re-ranks everything else you hold in that family.
 
+## 7b. Record (optional)
+
+If you run ARTEX, mirror the target's evidence log into it so every finding
+stays bound to the exchanges that prove it:
+
+```bash
+vates artex status          # up? token configured? how many unsent?
+vates artex push            # ship what is new; resumable, watermarked
+vates artex push --tag w3-authz --all
+```
+
+ARTEX is a separate AGPL-3.0 project you install yourself — see
+`THIRD-PARTY-NOTICES.md`. The file on disk is the system of record and ARTEX is
+a view of it, so a recorder outage never costs you a probe. `VATES_ARTEX_LIVE=1`
+mirrors each request as it goes out, best-effort: it never blocks and never
+fails a probe.
+
 ## 8. Learn
 
 Feed what you learned back in — that is the point of the KB being vendored

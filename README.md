@@ -33,6 +33,7 @@ vates doctor
 | **Skills** | 122 Claude Code skills — `hunt-*` per vulnerability class, methodology, OSINT, reporting — plus 58 slash commands. |
 | **Method** | Eight pages in `methodology/`: the loop, wave planning, the instrument-fault catalogue, floor/ceiling/missing-link, chaining, bypass shapes, reporting, learning. |
 | **Learning loop** | `vates learn` turns lessons from a live hunt into indexed technique entries in this repository, behind a gate that refuses anything naming a target. The knowledge base is meant to be heavier after every engagement than before it. |
+| **Recording** | Optional integration with [ARTEX](https://github.com/BaaRai/ARTEX) (AGPL-3.0, installed separately): `vates artex push` mirrors a target's evidence log into it, so findings stay bound to the traffic that proves them. VATES hunts fine without it. |
 | **Guardrails** | A scope sentry and a secret sink as Claude Code hooks, and a repository audit that blocks a push carrying engagement data. |
 
 ## The ideas it is built on

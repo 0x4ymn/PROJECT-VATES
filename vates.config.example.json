@@ -19,6 +19,12 @@
     "lang": "en-US"
   },
 
+  "artex": {
+    "_why": "Optional. ARTEX (github.com/BaaRai/ARTEX, AGPL-3.0) is a separate self-hosted platform that stores traffic and binds findings to the exchanges proving them. VATES does not bundle it; if you run it, `vates artex push` mirrors this target's evidence log into it. Leave the token empty and nothing is sent.",
+    "url": "http://127.0.0.1:8787",
+    "token": ""
+  },
+
   "workspace": {
     "_why": "Per-target notes and evidence live here, OUTSIDE the repo, so engagement data can never be committed by accident.",
     "path": "~/vates-workspace"

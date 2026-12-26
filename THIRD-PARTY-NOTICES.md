@@ -76,3 +76,34 @@ than the whole home directory.
 
 `model2vec` (MIT) with the `potion-base-8M` static model. CPU-only, no API key,
 no telemetry.
+
+
+## ARTEX — integrated, deliberately NOT vendored
+
+- Upstream: https://github.com/BaaRai/ARTEX (originally Autumn-27/ARTEX)
+- Licence: **GNU AGPL-3.0**
+- Status in VATES: **not included.** `tools/artex.py` is a client that talks to
+  an ARTEX instance you install and run yourself.
+
+Three independent reasons it is not in this tree, any one of which would be
+enough:
+
+1. **Licence.** VATES is MIT. AGPL-3.0 is strong copyleft, and §13 extends it to
+   network use. Vendoring ARTEX would relicense this entire repository as AGPL
+   and oblige anyone who exposes it over a network to publish their source. That
+   is a decision for the person installing VATES, not one to make for them by
+   copying code in.
+2. **Authorship.** ARTEX is not our work. Its history is ~925 commits by BaaRai,
+   Autumn-27, pphua and protonmatter. It is not ours to relicense or redistribute
+   under our own terms.
+3. **Size.** 1.5 GB and 904 files of Go and TypeScript, which is its own project
+   with its own build, not a dependency to bundle.
+
+Install it from upstream and point VATES at it:
+
+```bash
+# follow the upstream install, then:
+export ARTEX_URL=http://127.0.0.1:8787
+printf '%s' '<your-artex-token>' > "$VATES_HOME/artex.token" && chmod 600 "$VATES_HOME/artex.token"
+vates artex status
+```
