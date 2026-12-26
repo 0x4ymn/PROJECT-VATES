@@ -122,16 +122,52 @@ GENERIC_LABELS = {
 }
 
 
-def _scope_hosts() -> set[str]:
-    """Every host named in every scope file you hold.
+def _brand_allowlist(root: Path) -> set[str]:
+    """Words the repo has declared ordinary, each with a stated reason.
+
+    Brand words collide with ordinary English, and this exists so a false
+    positive has a narrow, reviewable answer. Without one the only way past a
+    wrong block is
+    to delete the check or pad GENERIC_LABELS, and both of those also hide the
+    real leak the check is for.
+
+    It suppresses the BARE WORD only. The full host, and the brand written next
+    to any TLD, still fail — there is no way to allowlist your way into
+    publishing a hostname.
+    """
+    import json
+    f = root / ".vates-audit-allow.json"
+    if not f.is_file():
+        return set()
+    try:
+        data = json.loads(f.read_text())
+    except Exception:
+        return set()
+    out = set()
+    for word, reason in (data.get("ordinary_words") or {}).items():
+        if str(reason).strip():        # an entry without a reason is not an entry
+            out.add(str(word).lower().strip())
+    return out
+
+
+def _scope_hosts() -> tuple[set[str], set[str]]:
+    """(full hosts, bare brand words) named in every scope file you hold.
 
     These are live engagement targets. Nothing in a public repository should
     name one, so the audit refuses a push that does -- the same gate
     `vates learn` applies to a lesson, applied to the whole tree.
+
+    The two are returned separately because they deserve different treatment.
+    A full host is unambiguous and the match is never wrong. A bare brand word
+    is the leak that matters -- a bare brand slips into prose where the full
+    hostname never would -- but it collides with ordinary English, and a check
+    that blocks a push over a common noun while claiming you leaked client data
+    is a check people switch off.
     """
     import json
     home = Path(os.environ.get("VATES_HOME", str(Path.home() / ".vates")))
     hosts: set[str] = set()
+    brands: set[str] = set()
     for f in (home / "scope").glob("*.json"):
         try:
             sc = json.loads(f.read_text())
@@ -143,17 +179,16 @@ def _scope_hosts() -> set[str]:
                 if not h or "." not in h:
                     continue
                 hosts.add(h)
-                # The bare brand word is the leak that matters: "acme" slips
-                # into prose where "www.acme.com" never would. Three letters is
-                # a real brand length, so the floor is 3 with a denylist of
-                # words that are infrastructure rather than identity.
+                # Three letters is a real brand length, so the floor is 3 with
+                # a denylist of words that are infrastructure, not identity.
                 brand = h.split(".")[-2] if h.count(".") >= 1 else ""
                 if len(brand) >= 3 and brand not in GENERIC_LABELS:
-                    hosts.add(brand)
-        n = str(sc.get("name", "")).lower().strip()
-        if len(n) > 3:
-            hosts.add(n)
-    return hosts
+                    brands.add(brand)
+        for key in ("name", "target"):
+            n = str(sc.get(key, "")).lower().strip()
+            if len(n) > 3:
+                brands.add(n)
+    return hosts, brands
 
 
 def audit(root: Path, strict_paths_only: bool = False) -> int:
@@ -186,8 +221,9 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
 
     # A target name is engagement data wherever it appears -- in a technique,
     # a skill, a doc or a comment. There is no teaching-path exemption for it.
-    targets = _scope_hosts()
-    if targets and not strict_paths_only:
+    hosts, brands = _scope_hosts()
+    allowed = _brand_allowlist(root)
+    if (hosts or brands) and not strict_paths_only:
         import re as _re
         for rel in files:
             if rel.startswith(("vendor/", "kb/corpus/")):
@@ -196,15 +232,52 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
             if not p_.is_file() or p_.is_symlink() or p_.stat().st_size > 2_000_000:
                 continue
             try:
-                body = p_.read_text(errors="ignore").lower()
+                raw = p_.read_text(errors="ignore")
             except Exception:
                 continue
-            for h in targets:
+            body = raw.lower()
+
+            hit = None
+            for h in sorted(hosts, key=len, reverse=True):
                 if _re.search(rf"\b{_re.escape(h)}\b", body):
-                    failures.append(
-                        f"target name in {rel}: '{h}' is a host or programme from "
-                        f"your scope files — engagement data must not be published")
+                    hit = (h, "a host from your scope files", None)
                     break
+            if hit is None:
+                for b in sorted(brands, key=len, reverse=True):
+                    # A brand next to a TLD is the host, however it was spelt.
+                    m = _re.search(rf"\b{_re.escape(b)}\.[a-z]{{2,}}\b", body)
+                    if m:
+                        hit = (m.group(0), "a host from your scope files, "
+                                           "spelt without its subdomain", None)
+                        break
+            if hit is None:
+                for b in sorted(brands, key=len, reverse=True):
+                    if b in allowed:
+                        continue
+                    m = _re.search(rf"\b{_re.escape(b)}\b", body)
+                    if m:
+                        line_no = raw[:m.start()].count("\n") + 1
+                        line = raw.splitlines()[line_no - 1].strip()[:120]
+                        hit = (b, "the BARE BRAND WORD of a host in your scope "
+                                  "files", f"{line_no}: {line}")
+                        break
+
+            if hit:
+                name, why, where = hit
+                msg = f"target name in {rel}: '{name}' is {why} — engagement " \
+                      f"data must not be published"
+                if where:
+                    # A bare brand word can be an ordinary English word, and
+                    # plenty of real brands are. Show the line so the call takes
+                    # one look rather than a grep, and say what to do
+                    # about a false positive, because the alternative is that
+                    # somebody deletes the check.
+                    msg += (f"\n          {where}\n"
+                            f"          If this is an ordinary word and not the "
+                            f"client, add it to .vates-audit-allow.json with a "
+                            f"reason. That suppresses the BARE word only — the "
+                            f"full host and '{name}.<tld>' still fail.")
+                failures.append(msg)
 
     # Residue from PAST engagements. A masked label like PROGRAM_42 is not
     # anonymisation: it survives alongside the details that identify the client
