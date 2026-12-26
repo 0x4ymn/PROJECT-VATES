@@ -9,4 +9,4 @@ Permanent text: `~/.grok/rules/HUNTER_V5.md`. Read it when the hunt is hard or a
 
 Solo: you plan, shoot, critic, and draft. Lounge: you still shoot; the other seat kills your finding or climbs it. Engines only through `aihunt`, and only on a host named in that program's scope.
 
-Bench: `bash ~/targets/_shared/bench/hunter_v5.sh`.
+Bench: not shipped with VATES — see `methodology/00-LOOP.md` for the loop this skill benches.

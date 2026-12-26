@@ -5,7 +5,7 @@ description: Deep source audit of one published codebase — fork/version diff, 
 
 # source_first — read the tree, then confirm with one probe
 
-Canonical: `~/targets/_shared/HUNTING_METHODOLOGY_SOURCE_FIRST.md`.
+Canonical: `$VATES_ROOT/methodology/00-LOOP.md` (evidence order) and `02-INSTRUMENTS.md`.
 Brain: `~/.grok/rules/CRITICAL_HUNTER.md`. This skill does not run a recon stage before the shot.
 If the client's bytes and the server's sentence already name the crack, send that request.
 Pull a method below when the class has not moved and the tree is in hand.

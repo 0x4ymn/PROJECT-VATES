@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-takeover_check.py — dedicated subdomain-takeover confirmer for MYTHOS.
+takeover_check.py — dedicated subdomain-takeover confirmer for VATES.
 
 Second-source verification on top of bbot's baddns: for each candidate host it resolves the
 CNAME chain, matches the target against a fingerprint table of takeover-able services (S3,
@@ -20,7 +20,7 @@ USAGE
   takeover_check.py <prog> --from-surface [--top N]
   takeover_check.py <prog> --list <file>
   takeover_check.py --selftest
-LOCATION: ~/targets/_shared/takeover_check.py   (bundle: shared/takeover_check.py)
+LOCATION: $VATES_ROOT/tools/recon/takeover_check.py   (bundle: shared/takeover_check.py)
 """
 import sys, os, re, json, time, ssl, subprocess, shutil
 import urllib.request as UR
@@ -32,7 +32,7 @@ RATE, TIMEOUT = 0.3, 8
 
 # service -> CNAME patterns + unclaimed-body fingerprints (+ nxdomain-is-vuln).
 # Curated from the public can-i-take-over-xyz fingerprints; extend via
-# ~/targets/_shared/takeover_fingerprints.json or <prog>/STATE/takeover_fingerprints.json.
+# $VATES_ROOT/tools/recon/takeover_fingerprints.json or <prog>/STATE/takeover_fingerprints.json.
 SERVICES = [
     {"service": "AWS/S3", "cname": [r"s3[.-].*amazonaws\.com", r"s3-website"],
      "fp": ["NoSuchBucket", "The specified bucket does not exist"], "nx": True},

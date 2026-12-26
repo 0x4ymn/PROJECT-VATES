@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# enum_pipeline.sh — MYTHOS enumeration phase (bbot-driven), scope-gated.
+# enum_pipeline.sh — VATES enumeration phase (bbot-driven), scope-gated.
 #
 # Runs a BIG recursive enumeration with bbot (subdomains + web probe + takeover, optionally
 # ports + nuclei), then hands the event stream to rank_surface.py which scores every host by
@@ -17,7 +17,7 @@
 #
 # SCOPE-GATED: reads in-scope roots from STATE/SCOPE.md and targets ONLY those. No SCOPE.md
 # roots -> refuses to run (enumeration is active; it belongs inside authorized scope only).
-# LOCATION: ~/targets/_shared/enum_pipeline.sh   (bundle: shared/enum_pipeline.sh)
+# LOCATION: $VATES_ROOT/tools/recon/enum_pipeline.sh   (bundle: shared/enum_pipeline.sh)
 set -uo pipefail
 
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

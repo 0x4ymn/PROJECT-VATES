@@ -33,12 +33,12 @@ breadth). It is a library to fire FROM, not a checklist to run top-to-bottom.
   Examples that earned this rule: image-SSRF "all 400" is only real once `favicon → 200 image` proves the
   optimizer works; a reflected marker is only XSS once `<` survives RAW (not `<` inside `__NEXT_DATA__`);
   a forged JWT only tests the sig layer once `aud=courier` reaches it.
-- **Barriers = `zero_day_mindset`** · **breadth palette = `methos_engine`** · **honest report = MYTHOS**.
+- **Barriers = `zero_day_mindset`** · **breadth palette = `methos_engine`** · **honest report = VATES**.
 
 **SCOPE GUARD (the aggression has exactly one limit).** "Aggressive / full-force" = 1000s of requests and
 every payload class against **own / authorized-program** targets — NEVER another tenant's data, never a
 session/credential that isn't yours, never mass-targeting outside an enrolled program. Only the human submits.
-Within that line: full force. Across it: stop. (The MYTHOS tenant-data boundary; this arsenal does not override it.)
+Within that line: full force. Across it: stop. (The VATES tenant-data boundary; this arsenal does not override it.)
 
 ## THE UNIVERSAL ATTACK SURFACE MAP
 

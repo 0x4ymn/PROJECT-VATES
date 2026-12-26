@@ -43,7 +43,7 @@ Competitors converge on the obvious flagship app. The P1s sit in the sibling ver
 - Treating geo-dark hosts as closed. → They're UNTOUCHED-pending-egress, the richest unmapped surface.
 
 ## Evidence references (verified on disk)
-- `~/targets/PROGRAM_42/STATE/GAP_PLAN_2026-06-17.md` — line 144: "Only the COURIER/delivery vertical was hunted; RIDER ride-hailing + intercity (core product + price-bid mechanic) untested." A1 (line 20) rider/payment/chat mining; A7 (line 93) rider+intercity surface BLOCKED on geo-egress.
-- `~/targets/PROGRAM_42/STATE/RESUME.md` — line ~128: ~65% of in-scope hosts dark (regional CIS/LATAM egress); `/api/router` registry = 210 internal hosts / 73 modules across verticals (lines 96-105).
+- `casefile PROGRAM_42 — GAP_PLAN_2026-06-17.md (private)` — line 144: "Only the COURIER/delivery vertical was hunted; RIDER ride-hailing + intercity (core product + price-bid mechanic) untested." A1 (line 20) rider/payment/chat mining; A7 (line 93) rider+intercity surface BLOCKED on geo-egress.
+- `casefile PROGRAM_42 — RESUME.md (private)` — line ~128: ~65% of in-scope hosts dark (regional CIS/LATAM egress); `/api/router` registry = 210 internal hosts / 73 modules across verticals (lines 96-105).
 - The cross-vertical seam pattern (cargo vs couriers sharing the cas OTP backend with different captcha enforcement) is the basis of report-04's x-signature chain.
 > NOTE: the elevation brief cited progress.txt lines 119-127/125 for this; those line numbers do not exist in that 530-line session log — the verified source is GAP_PLAN_2026-06-17.md as above.

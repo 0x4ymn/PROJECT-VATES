@@ -34,7 +34,7 @@ Under the hood, run the deterministic checker directly:
 
 ```bash
 # Against the engagement scope.md (preferred — fill scope.md from the program page first)
-python3 engine/scope.py api.acme.com --md ~/Targets/acme/scope.md
+python3 engine/scope.py api.acme.com --md $VATES_WORKSPACE/acme/scope.md
 
 # Or with inline patterns (repeat --in-scope / --out-of-scope per pattern)
 python3 engine/scope.py api.acme.com evil.com \
@@ -47,11 +47,11 @@ Don't hand-copy the asset list. Import it, then read what could not be imported:
 
 ```bash
 # Public program (HackerOne / Bugcrowd / Intigriti / YesWeHack) — no API key
-cbh scope import h1:<handle> -o ~/Targets/<target>/scope.md
+cbh scope import h1:<handle> -o $VATES_WORKSPACE/<target>/scope.md
 # Private HackerOne program: save the HackerOne MCP get_my_program result to a file, then
-cbh scope import --json program.json -o ~/Targets/<target>/scope.md
+cbh scope import --json program.json -o $VATES_WORKSPACE/<target>/scope.md
 # Anything else: paste the program page's scope lists
-cbh scope import --text program.txt -o ~/Targets/<target>/scope.md
+cbh scope import --text program.txt -o $VATES_WORKSPACE/<target>/scope.md
 ```
 
 Only unambiguous hosts, wildcards, IPs and CIDRs become rules — exact hosts as

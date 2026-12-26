@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-rank_surface.py — turn a bbot scan into a RANKED attack surface for MYTHOS.
+rank_surface.py — turn a bbot scan into a RANKED attack surface for VATES.
 
 Parses a bbot NDJSON event stream (output.ndjson) and scores every discovered host by how
 likely it is to carry a bug, so the hunter works DEPTH down a short prioritized queue instead
@@ -14,7 +14,7 @@ WEIGHTS below; tune freely.
 USAGE
   rank_surface.py <prog> [--ndjson PATH] [--top N] [--no-scope-filter]
   rank_surface.py --selftest
-LOCATION: ~/targets/_shared/rank_surface.py   (bundle: shared/rank_surface.py)
+LOCATION: $VATES_ROOT/tools/recon/rank_surface.py   (bundle: shared/rank_surface.py)
 """
 import sys, os, re, json, glob, datetime
 
@@ -44,7 +44,7 @@ CVE_CAP = 4  # max distinct CVEs that contribute (avoid one host dwarfing everyt
 CVE_RE = re.compile(r'CVE-\d{4}-\d{4,7}', re.I)
 CVSS_RE = re.compile(r'(?:cvss[^0-9]{0,8})(\d{1,2}(?:\.\d)?)', re.I)
 # tech+version -> CVE heuristic table (suspected, used when nuclei did NOT confirm).
-# Extendable via an optional JSON at ~/targets/_shared/cve_rules.json or <prog>/STATE/cve_rules.json
+# Extendable via an optional JSON at $VATES_ROOT/tools/recon/cve_rules.json or <prog>/STATE/cve_rules.json
 # (same shape). Keep curated + conservative — these are leads, not proof.
 CVE_HEURISTICS = {
     "log4j":     [{"lt": "2.17.1", "cve": "CVE-2021-44228", "sev": "critical"}],
@@ -578,7 +578,7 @@ def main():
     if not nd:
         nd = newest_ndjson(prog)
     if not nd or not os.path.exists(nd):
-        print("no bbot output.ndjson under ~/targets/%s/recon/ — run enum_pipeline.sh first" % prog)
+        print("no bbot output.ndjson under $VATES_WORKSPACE/%s/recon/ — run enum_pipeline.sh first" % prog)
         sys.exit(1)
     H = parse(nd, prog)
     apply_js(H, load_js_signals(prog))

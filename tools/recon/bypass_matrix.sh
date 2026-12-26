@@ -71,7 +71,7 @@ selftest(){
   # A 000 on either arm is a HARNESS failure, never a pass: assert both are real HTTP.
   BASE_SIG=$(retry_sig https://example.com/)
   local same diff; same=$(retry_sig https://example.com/)
-  diff=$(retry_sig https://example.com/definitely-not-a-real-path-mythos)
+  diff=$(retry_sig https://example.com/definitely-not-a-real-path-vates)
   echo "   baseline            : $BASE_SIG"
   echo "   identical replay    : $same   $([[ "$same" == "$BASE_SIG" ]] && echo PASS || echo FAIL)"
   echo "   known-different path: $diff   $([[ "$diff" != "$BASE_SIG" && "$diff" != 000\|* ]] && echo PASS || echo FAIL)"

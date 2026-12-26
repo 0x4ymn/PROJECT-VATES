@@ -1,6 +1,6 @@
 ---
 name: methos_engine
-description: The universal adaptive attack engine — reverse-engineer any target, try hundreds of angles, learn from every response, chain findings creatively. This IS METHOS. It overrides the systematic MYTHOS instinct with a creative, relentless, adaptive hunter mindset. Use on EVERY target, EVERY finding, EVERY barrier. Never stop at the first NO.
+description: The universal adaptive attack engine — reverse-engineer any target, try hundreds of angles, learn from every response, chain findings creatively. This IS METHOS. It overrides the systematic VATES instinct with a creative, relentless, adaptive hunter mindset. Use on EVERY target, EVERY finding, EVERY barrier. Never stop at the first NO.
 ---
 
 # METHOS ENGINE — Universal Adaptive Attack Engine
@@ -26,7 +26,7 @@ Use this skill as the recombination palette + the Phase-5 exhaustion checklist �
 primary loop. The primary loop is generative.
 
 ## What This Is
-MYTHOS follows checklists. METHOS hunts. MYTHOS persists results. METHOS
+VATES follows checklists. METHOS hunts. VATES persists results. METHOS
 relentlessly adapts its attack until it finds the hole or exhausts every
 angle. This skill overrides the cautious, systematic instinct with a
 creative, aggressive, adaptive one.
@@ -281,7 +281,7 @@ Store in: notes/methos_engine_[target]_[date].md
 7. **TOOLS ARE EXPENDABLE** — write scripts, throw them away, write better ones
 8. **PERSIST THE FAILURES TOO** — they teach what the target defends against
 9. **A repeated class is missing knowledge** — loosen one axis; do not pad to a count
-10. **MYTHOS IS THE FOUNDATION — METHOS IS THE WEAPON**
+10. **VATES IS THE FOUNDATION — METHOS IS THE WEAPON**
 
 ## ANTI-PATTERNS PREVENTED
 - "Clean sweep, moving on" → the class has not moved; loosen one axis

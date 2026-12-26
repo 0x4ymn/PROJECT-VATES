@@ -48,7 +48,7 @@ Business-logic bugs are invisible to scanners and rare among competitors because
 - Concluding "server enforces price" without ever sending a below-floor request.
 
 ## Evidence references (verified on disk)
-- `~/targets/PROGRAM_42/STATE/GAP_PLAN_2026-06-17.md` — B4 (lines 118-119): orders/create server-side **price-floor** (the core mechanic) is UNVERIFIED — `price_min/max` client-side only, server enforcement untested (blocked by session death); + `payment_method_id` int IDOR + create-time mass-assignment (`price_bad`/`price_floor`/`pay_idor` modules).
-- `~/targets/PROGRAM_42/STATE/RESUME.md` — report-03: concurrent `auth_id` validity CONFIRMED (concurrency = N independent mutexes = N× brute throughput) — a race/idempotency finding in the OTP state machine; race_idem (order double-create) staged but never run.
+- `casefile PROGRAM_42 — GAP_PLAN_2026-06-17.md (private)` — B4 (lines 118-119): orders/create server-side **price-floor** (the core mechanic) is UNVERIFIED — `price_min/max` client-side only, server enforcement untested (blocked by session death); + `payment_method_id` int IDOR + create-time mass-assignment (`price_bad`/`price_floor`/`pay_idor` modules).
+- `casefile PROGRAM_42 — RESUME.md (private)` — report-03: concurrent `auth_id` validity CONFIRMED (concurrency = N independent mutexes = N× brute throughput) — a race/idempotency finding in the OTP state machine; race_idem (order double-create) staged but never run.
 - PROGRAM_42's whole product is a bid/negotiation state machine (rider names a price → driver accepts/counters) — the canonical business-logic target.
 > NOTE: the elevation brief cited progress.txt lines 148-153/144; that 530-line session log has no such lines — verified source is GAP_PLAN_2026-06-17.md B4 + RESUME.md report-03 as above.

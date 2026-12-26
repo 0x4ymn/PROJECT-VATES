@@ -12,7 +12,7 @@ The user says "draft this", "file this", "write it up", or "report" for a confir
 - [ ] The finding is FULLY EXPLOITED — a live PoC was run and impact observed (not "could/would/if I had creds"). If not: STOP, keep hunting, do not draft.
 - [ ] You can name a concrete CONFIDENTIALITY or INTEGRITY impact with evidence. If the strongest honest claim is availability/reliability/"behavior differs" → do NOT file standalone; fold as §X of the parent.
 - [ ] Raw evidence is on disk: exact commands, HTTP status+body, SHA256s, sizes, output strings.
-- [ ] Bypass/policy/authz reports: ran `bash ~/.claude/mythos/prefile_gate.sh <report.md>` and it is not HOLD. Exit 2 = do not draft-as-fileable. A conceded "ban all X is the only complete control" is WAI. A raw/unnameable primitive (raw-sign, secp256k1, 7702, ALLOW *) is not governed by content clauses by design. Receipt: PROGRAM_95 2026-10-13 P5 (fc15102d, 0e1f2489).
+- [ ] Bypass/policy/authz reports: ran the pre-file gate (`triage-validation` skill, then `vates doctor --audit` on the bundle) and it is not HOLD. A conceded "ban all X is the only complete control" is WAI. A raw/unnameable primitive (raw-sign, secp256k1, 7702, ALLOW *) is not governed by content clauses by design. Receipt: PROGRAM_95 2026-10-13 P5 (fc15102d, 0e1f2489).
 
 ## The 4 LOCKED rules (no exceptions — every program)
 1. **Inline evidence for every claim.** The triager verifies every claim WITHOUT opening any attachment. Quote SHA256s, sizes, source lines, exact output, mount lines, HTTP status+body, error strings inline. "Captured output shows X" without quoting X is a violation.

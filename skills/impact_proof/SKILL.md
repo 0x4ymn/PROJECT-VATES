@@ -7,7 +7,7 @@ description: End-to-end impact confirmation protocol — climb the proof ladder 
 
 Confirmed behavior is not impact. Impact is what a triager pays for. Climb the ladder one rung
 at a time; never claim a rung you haven't stood on; log every rung-up attempt to
-`~/targets/<prog>/STATE/CHAIN_LEDGER.md`.
+`$VATES_WORKSPACE/<prog>/STATE/CHAIN_LEDGER.md`.
 
 ```
 R0 lead        untested shape/anomaly

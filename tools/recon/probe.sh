@@ -40,9 +40,9 @@ selftest(){
   "$0" https://example.com | sed 's/^/    /'
   local c1; c1=$("$0" https://example.com | awk -F'|' '{gsub(/ /,"",$1);print $1}')
   [[ "$c1" == "200" ]] && { echo "    PASS (200)"; ok=$((ok+1)); } || echo "    FAIL (got '$c1')"
-  echo "[arm 2] known-DEAD  https://this-host-does-not-exist-mythos.invalid"
-  "$0" https://this-host-does-not-exist-mythos.invalid | sed 's/^/    /'
-  local c2; c2=$("$0" https://this-host-does-not-exist-mythos.invalid | awk -F'|' '{gsub(/ /,"",$1);print $1}')
+  echo "[arm 2] known-DEAD  https://this-host-does-not-exist-vates.invalid"
+  "$0" https://this-host-does-not-exist-vates.invalid | sed 's/^/    /'
+  local c2; c2=$("$0" https://this-host-does-not-exist-vates.invalid | awk -F'|' '{gsub(/ /,"",$1);print $1}')
   [[ "$c2" == "000" ]] && { echo "    PASS (000 = connection result, no body)"; ok=$((ok+1)); } || echo "    FAIL (got '$c2')"
   echo "── self-test $ok/2 ──"
   [[ $ok -eq 2 ]] || exit 1

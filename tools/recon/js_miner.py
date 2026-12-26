@@ -18,7 +18,7 @@ USAGE
   js_miner.py <prog> --host <host>            # mine one host
   js_miner.py <prog> --from-surface [--top N] # mine the top-N hosts in SURFACE_MAP.md
   js_miner.py --selftest
-LOCATION: ~/targets/_shared/js_miner.py   (bundle: shared/js_miner.py)
+LOCATION: $VATES_ROOT/tools/recon/js_miner.py   (bundle: shared/js_miner.py)
 """
 import sys, os, re, json, time, hashlib, ssl
 import urllib.request as UR

@@ -14,9 +14,9 @@ and do not swarm. The stages below are notes you write from the response, not a 
 
 The hunter who "hunts the program" finds nothing. Recon's output is not a host list — it is a
 **ranked lead queue** where every lead has a first probe designed. Persist everything under
-`~/targets/<prog>/` (scaffold with `bash ~/.claude/mythos/newtarget.sh <prog>`).
+`$VATES_WORKSPACE/<prog>/` (scaffold with `vates target new <prog>`).
 
-At hunt start, load without waiting to be told: `methos_generative_engine`, `zero_day_mindset`, `differential_oracle`, `critical-hunter`, `chain_completer`. Do not wait for "load all mythos skills".
+At hunt start, load without waiting to be told: `methos_generative_engine`, `zero_day_mindset`, `differential_oracle`, `critical-hunter`, `chain_completer`. Do not wait to be asked to load them.
 
 ## Stage 0 — KILL_LOG / DEADENDS (no-retread)
 Read `STATE/RESUME`, then the target `KILL_LOG.md` and `STATE/DEADENDS.md` (and `~/claude-shared/agents/KILL_LOG.md` on a board seat) FIRST. Do not retread logged dead surfaces. This is hunt-start file #1 — before SCOPE.
@@ -40,16 +40,16 @@ Delegate wide mapping to the `scope-architect` agent; verify its top claims your
   flags, and anything the JS calls that the UI never exposes (`surface_mine`, `surface-re`).
 - Persist raw output to `recon/` — chat-only recon didn't happen.
 
-## Stage 3b — ENUMERATE (big, bbot-driven) — `~/targets/_shared/enum_pipeline.sh <prog>`
+## Stage 3b — ENUMERATE (big, bbot-driven) — `$VATES_ROOT/tools/recon/enum_pipeline.sh <prog>`
 On a wildcard / multi-app scope, run the heavy enumeration once, early: `bash
-~/targets/_shared/enum_pipeline.sh <prog>` (add `--vuln` for nuclei, `--ports` for portscan,
+$VATES_ROOT/tools/recon/enum_pipeline.sh <prog>` (add `--vuln` for nuclei, `--ports` for portscan,
 `--passive` for passive-only, `--top N` for lead count). It is **scope-gated** — it targets
 only the in-scope roots parsed from `STATE/SCOPE.md`, so it never strays off-program. bbot
 recursively discovers subdomains → web-probes → checks takeover (baddns), and writes the raw
 event stream to `recon/enum/<date>/`. Breadth here is justified ONLY because the next stage
 ranks it into depth — raw host lists are not findings; the neglected high-rank asset is.
 
-## Stage 3c — RANK-SURFACE — `~/targets/_shared/rank_surface.py <prog>`
+## Stage 3c — RANK-SURFACE — `$VATES_ROOT/tools/recon/rank_surface.py <prog>`
 `enum_pipeline.sh` calls this automatically; re-run standalone to re-score. It folds bbot's
 events into a per-host **bug-likelihood score** and writes `STATE/SURFACE_MAP.md` (full ranked
 table) + an auto-block of the top leads in `STATE/LEADS.md`. The score (tunable in the script):

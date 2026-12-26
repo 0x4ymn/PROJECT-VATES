@@ -1,51 +1,62 @@
 ---
 name: research_consult
-description: Before quitting a wall or after a proven floor, read ~/research/ then return to the live target and fire the next probe. Use when the user says "read ~/research/", "read /research/", "01-auth-bypass-ato", "09-auth-logic", "before quitting a wall", or "perfect floor, read /research/ then go back".
+description: Before quitting a wall or after a proven floor, search the knowledge base for the wall class, then return to the live target and fire the next probe. Use when the user says "read the library", "consult the KB", "before quitting a wall", or "perfect floor, read the research then go back".
 user-invocable: true
 ---
 
 # research_consult — read the library, then strike
 
 ## Trigger
-The user says "read ~/research/", "read /research/", "before quitting a wall", or "perfect floor, read /research/ then go back". Also fire when you are about to quit a wall or after you prove a floor.
+The user says "read the library", "consult the KB", "before quitting a wall", or "perfect floor, read the research then go back". Also fire when you are about to quit a wall or after you prove a floor.
 
 ## Procedure
 1. Stay on the live target. The consult is not a new job.
-2. Open the folder that matches the wall class (curated numbered library under `~/research/`):
-   - How to finish / 2026 frontier → `00-methodology/`
-   - ATO / auth bypass / session mint → `01-auth-bypass-ato/` then `09-auth-logic/`
-   - SSRF → `02-ssrf/`
-   - IDOR / BOLA → `03-idor-bola/`
-   - XSS → `04-xss/`
-   - SQLi / GraphQL / ORM leak → `05-sqli-graphql/`
-   - RCE / SSTI / Successful Errors → `06-rce/`
-   - HTTP parser / desync / smuggling / cache → `07-http-parser-desync/`
-   - SAML / SSO / OAuth / OIDC → `08-saml-sso/`
-   - Auth logic (deeper) → `09-auth-logic/`
-   - CVE PoCs → `10-cve-pocs/`
-   - Tooling → `11-tooling/`
-   - Recon methodology → `12-recon-methodology/`
-   - CTF / labs → `13-ctf-labs/`
-   - Web3 / blockchain / wallet policy → `14-web3-blockchain/`
-   - Detection hunting → `15-detection-hunting/`
-   - Open redirect → `16-open-redirect/`
-   - Crypto → `17-crypto/`
-   - AI / LLM / MCP / agent hijack → `18-ai-llm-attacks/`
-   - Active Directory → `19-active-directory/`
-   - File upload → `20-file-upload/`
-   - JWT / session → `21-jwt-session/`
-   - Race conditions → `22-race-conditions/`
-   - Cloud / CI-CD / Firebase / IMDS → `23-cloud-ci-cd/`
-   - CMS / WordPress → `24-cms-wordpress/`
-   - XXE / XML → `25-xxe-xml/`
-   - Deserialization → `26-deserialization/`
-   - Privesc → `27-privesc/`
-   - Takeover / DNS → `28-takeover-dns/`
-   - Mobile / IoT / hardware → `29-mobile-iot-hardware/`
-   - RE / malware → `30-re-malware/`
-   - Supply chain → `31-supply-chain/`
-   - postMessage / client-side → `32-postmessage-clientside/`
-   Master index: `~/research/INDEX.md`. Term not in the numbered folders: `bash ~/.claude/mythos/rquery.sh <term>`.
+2. Search the knowledge base for the wall class. The library is `kb/`, indexed:
+
+   ```bash
+   vates kb search "<the wall, in your own words>"
+   vates kb search "<class> bypass" --kind technique
+   ```
+
+   Classes worth naming in the query, so the right material surfaces:
+   - Methodology / how to finish / 2026 frontier
+   - ATO / auth bypass / session mint, then auth logic
+   - SSRF
+   - IDOR / BOLA
+   - XSS
+   - SQLi / GraphQL / ORM leak
+   - RCE / SSTI / Successful Errors
+   - HTTP parser / desync / smuggling / cache
+   - SAML / SSO / OAuth / OIDC
+   - Auth logic (deeper)
+   - CVE PoCs
+   - Tooling
+   - Recon methodology
+   - CTF / labs
+   - Web3 / blockchain / wallet policy
+   - Detection hunting
+   - Open redirect
+   - Crypto
+   - AI / LLM / MCP / agent hijack — ai llm attacks
+   - Active Directory
+   - File upload
+   - JWT / session
+   - Race conditions
+   - Cloud / CI-CD / Firebase / IMDS — cloud ci cd
+   - CMS / WordPress
+   - XXE / XML
+   - Deserialization
+   - Privesc
+   - Takeover / DNS
+   - Mobile / IoT / hardware
+   - RE / malware
+   - Supply chain
+   - postMessage / client-side
+
+   Nothing useful comes back? The KB is editable and yours to extend — add the
+   technique once you have worked it out (`vates learn emit`, then `promote`), so
+   the next wall of this shape is cheaper. If you keep a private research library
+   of your own, point `$VATES_RESEARCH` at it and read that too.
 3. Read enough to extract ONE transferable bypass, encoding, or control-gap. Do not summarize the library.
 4. Return to the live target in the same turn. Fire the next probe using that knowledge.
 5. Persist one line on the target (what you read, what you will try). Then strike.

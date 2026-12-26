@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-coverage_map.py — P12 surface x class x status coverage ledger for MYTHOS.
+coverage_map.py — P12 surface x class x status coverage ledger for VATES.
 
 Folds the error_oracle hook's STATE/ERROR_ORACLE.ndjson into a per-surface coverage table and
 writes STATE/COVERAGE_MAP.md. "Covered" is a claim unless the empty cells are listed — so this
@@ -9,7 +9,7 @@ also prints, per surface, the HTTP methods NOT yet tried. That is where the next
 USAGE
   coverage_map.py <prog>
   coverage_map.py --selftest
-LOCATION: ~/targets/_shared/coverage_map.py   (bundle: shared/coverage_map.py)
+LOCATION: $VATES_ROOT/tools/recon/coverage_map.py   (bundle: shared/coverage_map.py)
 """
 import sys, os, json, datetime
 

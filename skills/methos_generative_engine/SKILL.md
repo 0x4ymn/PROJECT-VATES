@@ -1,6 +1,6 @@
 ---
 name: methos_generative_engine
-description: The generative adaptive attack engine. Not a checklist — a creative force. Deeply reverse-engineer the target's architecture, then INVENT attacks nobody else thought of. When all known angles fail, that is when the real work begins. Override for MYTHOS/METHOS v1.
+description: The generative adaptive attack engine. Not a checklist — a creative force. Deeply reverse-engineer the target's architecture, then INVENT attacks nobody else thought of. When all known angles fail, that is when the real work begins. Override for VATES/METHOS v1.
 ---
 
 # METHOS GENERATIVE ENGINE — Creative Attack Force
@@ -196,7 +196,7 @@ Then file at the proven ceiling, not the floor.
 7. **ALWAYS violate assumptions** — the target assumes X; test what happens when X is false
 8. **THE BARRIER IS NEVER THE END** — it is the beginning of understanding the defense
 9. **IF YOU HAVEN'T SURPRISED YOURSELF, YOU HAVEN'T TRIED**
-10. **MYTHOS DISCIPLINES THE REPORT — METHOS DESTROYS THE TARGET**
+10. **VATES DISCIPLINES THE REPORT — METHOS DESTROYS THE TARGET**
 
 ## EXECUTION ORDER
 1. Architectural deconstruction (8 questions — IN WRITING)

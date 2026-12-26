@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-lean_enum.py — fast, dependency-free subdomain + web enumeration for MYTHOS.
+lean_enum.py — fast, dependency-free subdomain + web enumeration for VATES.
 
 The DEFAULT enumeration engine (bbot is now the opt-in `--deep` engine). It discovers
 subdomains from Certificate Transparency logs (crt.sh), resolves them with the system
@@ -14,17 +14,17 @@ ZERO changes:
   {"type":"TECHNOLOGY","host":H,"data":{"technology":"<Server header>"}}
 
 Stdlib only — no Go binaries, no API keys. In scope by construction: every name queried and
-probed derives from --roots. For huge/opaque scopes use `mythos <t> --deep` (full bbot).
+probed derives from --roots. For huge/opaque scopes use `vates recon <t> --deep` (full bbot).
 
 USAGE
   lean_enum.py --roots a.com,b.com --out PATH [--timeout S] [--max N] [--selftest]
-LOCATION: ~/targets/_shared/lean_enum.py   (bundle: shared/lean_enum.py)
+LOCATION: $VATES_ROOT/tools/recon/lean_enum.py   (bundle: shared/lean_enum.py)
 """
 import sys, os, re, json, ssl, socket, argparse, time
 import urllib.request, urllib.error, urllib.parse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-UA = "mythos-lean-enum/1.0 (authorized security research)"
+UA = "vates-lean-enum/1.0 (authorized security research)"
 CDN_HINTS = ("cloudflare", "cloudfront", "akamai", "fastly", "incapsula", "sucuri", "cf-ray",
              "x-amz-cf-id", "x-akamai", "x-fastly", "varnish", "google frontend", "x-azure")
 TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)

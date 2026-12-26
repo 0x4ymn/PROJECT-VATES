@@ -6,7 +6,7 @@ description: Build and maintain STATE/TARGET_MODEL.md — the trust-boundary / i
 # target_model — attack the model, not the endpoint
 
 A target is a set of assumptions its developers never re-examined. The bug IS the assumption.
-TARGET_MODEL.md (template: `~/.claude/mythos/templates/TARGET_MODEL.md`) is where those
+TARGET_MODEL.md (template: `$VATES_ROOT/templates/TARGET_MODEL.md`) is where those
 assumptions are written down so you can feed the machine the exact input each one forbids.
 
 ## What the model must answer

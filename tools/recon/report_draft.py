@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-report_draft.py — P14 report assembler for MYTHOS.
+report_draft.py — P14 report assembler for VATES.
 
 A COMPLETE reproducible chain gets its report drafted the SAME session. This stitches the
 target's CHAIN_LEDGER (floor/ceiling/missing-link), SCOPE (affected host/program), and the
@@ -11,7 +11,7 @@ and names the gap; it never claims the rung above.
 USAGE
   report_draft.py <prog> [--title "..."]
   report_draft.py --selftest
-LOCATION: ~/targets/_shared/report_draft.py   (bundle: shared/report_draft.py)
+LOCATION: $VATES_ROOT/tools/recon/report_draft.py   (bundle: shared/report_draft.py)
 """
 import sys, os, re, glob, datetime
 

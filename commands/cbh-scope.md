@@ -33,7 +33,7 @@ Under the hood, run the deterministic checker directly:
 
 ```bash
 # Against the engagement scope.md (preferred — fill scope.md from the program page first)
-python3 $VATES_ROOT/vendor/claude-bughunter/engine/scope.py api.acme.com --md ~/Targets/acme/scope.md
+python3 $VATES_ROOT/vendor/claude-bughunter/engine/scope.py api.acme.com --md $VATES_WORKSPACE/acme/scope.md
 
 # Or with inline patterns (repeat --in-scope / --out-of-scope per pattern)
 python3 $VATES_ROOT/vendor/claude-bughunter/engine/scope.py api.acme.com evil.com \

@@ -46,7 +46,7 @@ After automated sweeps (secret_sweep, nuclei, grep) return "clean" or only known
 - Trusting a clean automated result without ever reading the auth/payment/crypto module by hand.
 
 ## Evidence references (verified on disk)
-- `~/targets/PROGRAM_42/STATE/RESUME.md` lines 48-59 — report-04: a full RSA private key (`n,e,d,p,q,dp,dq,qi`) hard-coded + `JSON.parse`'d inline in chunk `576-a69d42de8aa39deb.js` (module 37246, the CAS auth client), RS256-signing the `/api/sms` x-signature header — found by READING the chunk.
-- `~/targets/PROGRAM_42/notes/secret_resweep_2026-06-17_PM.md` — the JWK detector was order-dependent and MISSED the real key (fields alphabetical, `d` before `kty`); a grep-only posture would have reported clean. Positive-control validation against the known key chunk is mandatory before trusting a negative.
+- `casefile PROGRAM_42 — RESUME.md (private)` lines 48-59 — report-04: a full RSA private key (`n,e,d,p,q,dp,dq,qi`) hard-coded + `JSON.parse`'d inline in chunk `576-a69d42de8aa39deb.js` (module 37246, the CAS auth client), RS256-signing the `/api/sms` x-signature header — found by READING the chunk.
+- `casefile PROGRAM_42 — secret_resweep_2026-06-17_PM.md (private)` — the JWK detector was order-dependent and MISSED the real key (fields alphabetical, `d` before `kty`); a grep-only posture would have reported clean. Positive-control validation against the known key chunk is mandatory before trusting a negative.
 - The OTP-ATO (report-03) was found by understanding the auth flow's failure modes (captcha fail-open, no brute cap), not by any tool.
 > NOTE: the elevation brief cited progress.txt lines 802-805/1660-1667; that file is 530 lines and has no such lines — verified sources are RESUME.md (report-04) + the resweep note above.
