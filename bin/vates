@@ -16,6 +16,13 @@
 #   vates req <url> [...]           the standard scoped+paced+logged sender
 #   vates req-dup <url> [...]       duplicate / ordered headers (--selftest first)
 #
+#   vates recon enum --roots a.com  subdomains from CT logs + live HTTP probe
+#   vates recon rank <prog>         score the surface, promote the top leads
+#   vates recon js <host>           mine JS bundles for secrets + endpoints
+#   vates recon takeover <prog>     confirm subdomain takeovers (second source)
+#   vates recon coverage <prog>     surface x class x status ledger — the gaps
+#   vates recon probe <url>         one annotated probe; bypass <url> for a matrix
+#
 #   vates browser build-ext         render the researcher-header extension
 #   vates browser launch <A|B>      start a profile (header proven before use)
 #   vates browser verify <A|B>      prove the researcher header on the wire
@@ -129,6 +136,26 @@ sys.stdout.write(str((c.get('browser') or {}).get('profiles',{}).get('$prof','')
         exec "$PY" "$VATES_ROOT/tools/browser/verify_header.py" "$port"
         ;;
       *) die "usage: vates browser <build-ext|launch|verify>" ;;
+    esac
+    ;;
+
+  recon)
+    # The recon tools were only reachable by absolute path, which is why the
+    # /recon command reached for raw curl instead and skipped every guardrail.
+    sub="${1:-}"; shift || true
+    R="$VATES_ROOT/tools/recon"
+    case "$sub" in
+      enum)      exec "$PY" "$R/lean_enum.py" "$@" ;;
+      rank)      exec "$PY" "$R/rank_surface.py" "$@" ;;
+      js)        exec "$PY" "$R/js_miner.py" "$@" ;;
+      takeover)  exec "$PY" "$R/takeover_check.py" "$@" ;;
+      coverage)  exec "$PY" "$R/coverage_map.py" "$@" ;;
+      widen)     exec "$PY" "$R/widen_live.py" "$@" ;;
+      draft)     exec "$PY" "$R/report_draft.py" "$@" ;;
+      pipeline)  exec bash "$R/enum_pipeline.sh" "$@" ;;
+      probe)     exec bash "$R/probe.sh" "$@" ;;
+      bypass)    exec bash "$R/bypass_matrix.sh" "$@" ;;
+      *) die "usage: vates recon <enum|rank|js|takeover|coverage|widen|draft|pipeline|probe|bypass> ..." ;;
     esac
     ;;
 
