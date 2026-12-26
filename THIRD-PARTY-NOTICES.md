@@ -99,7 +99,9 @@ enough:
 3. **Size.** 1.5 GB and 904 files of Go and TypeScript, which is its own project
    with its own build, not a dependency to bundle.
 
-Install it from upstream and point VATES at it:
+`vates artex install` will fetch it for you after showing the terms and asking
+for explicit consent (~55 MB shallow clone, measured; it then runs ARTEX's own
+installer, which needs PostgreSQL and optionally Docker). Or do it by hand:
 
 ```bash
 # follow the upstream install, then:

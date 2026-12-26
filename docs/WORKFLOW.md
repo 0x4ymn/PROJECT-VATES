@@ -121,8 +121,9 @@ vates artex push            # ship what is new; resumable, watermarked
 vates artex push --tag w3-authz --all
 ```
 
-ARTEX is a separate AGPL-3.0 project you install yourself — see
-`THIRD-PARTY-NOTICES.md`. The file on disk is the system of record and ARTEX is
+ARTEX is a separate AGPL-3.0 project. `vates artex install` fetches it from
+upstream (~55 MB shallow clone) after showing you its licence terms and asking
+for consent, then hands over to its own installer — see `THIRD-PARTY-NOTICES.md`. The file on disk is the system of record and ARTEX is
 a view of it, so a recorder outage never costs you a probe. `VATES_ARTEX_LIVE=1`
 mirrors each request as it goes out, best-effort: it never blocks and never
 fails a probe.

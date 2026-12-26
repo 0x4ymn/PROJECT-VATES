@@ -6,6 +6,7 @@ platform that keeps every finding bound to the HTTP traffic proving it. VATES
 does not bundle it -- see the note at the bottom of this file -- but it talks to
 it, so the dashboard holds the receipts for everything VATES sends.
 
+    vates artex install         fetch ARTEX from upstream, with consent
     vates artex status          is it up, am I configured, how many unsent
     vates artex push            ship evidence/requests.jsonl to ARTEX
     vates artex push --all      re-ship everything, ignoring the watermark
@@ -206,10 +207,121 @@ def send_live(rec: dict) -> None:
         pass
 
 
+# ---------------------------------------------------------------- install
+# Measured on a clean shallow clone, 2026-12-26. Quote real numbers or none:
+# a consent screen that guesses is worse than no consent screen.
+CLONE_MB = 55
+CLONE_FILES = 2710
+UPSTREAM = "https://github.com/BaaRai/ARTEX.git"
+
+CONSENT = f"""
+  ARTEX — a separate project, fetched on your say-so
+  ───────────────────────────────────────────────────────────────────────
+  What it is
+    A self-hosted, LLM-driven pentest platform: a planner splits a goal into
+    intents, workers run real tools, and findings stay bound to the captured
+    request and response that justify them. VATES mirrors its evidence log
+    into it, so your traffic and your findings live in one place.
+
+    VATES hunts perfectly well without it. This is optional.
+
+  Whose it is
+    Upstream   {UPSTREAM}
+    Authors    BaaRai, Autumn-27, pphua, protonmatter (~925 commits)
+    Licence    GNU AGPL-3.0  —  NOT this repository's MIT
+
+    This is why VATES does not bundle ARTEX. AGPL is strong copyleft and its
+    section 13 extends to network use: if you modify ARTEX and let others
+    reach it over a network, you owe them your source. Pulling it to your own
+    machine is your decision to make, not ours to make for you by shipping it.
+
+  What it will cost you
+    Download   ~{CLONE_MB} MB   (shallow clone, {CLONE_FILES} files, seconds on a normal line)
+    After build  substantially more — Go modules, node_modules and Docker
+                 images. A fully built, well-used install measured ~1.5 GB.
+    Needs      PostgreSQL, and Docker (its installer can set this up)
+    Also       exploration needs an LLM key (ANTHROPIC_API_KEY / OPENAI_API_KEY).
+               That is a METERED, PAID service. Recording traffic — the part
+               VATES uses — does not need it.
+
+  What this command does
+    1. clones upstream into the directory below
+    2. hands over to ARTEX's own ./install.sh, which does the real work
+    It does not modify VATES, and nothing AGPL enters this repository.
+  ───────────────────────────────────────────────────────────────────────
+"""
+
+
+def cmd_install(a) -> int:
+    dest = Path(a.dir).expanduser().resolve()
+    print(CONSENT)
+    print(f"  Install to: {dest}\n")
+
+    if dest.exists() and any(dest.iterdir()):
+        print(f"  {dest} already exists and is not empty — nothing done.")
+        print("  Point --dir somewhere else, or install there yourself.")
+        return 1
+
+    if not (a.yes and a.accept_agpl):
+        if not sys.stdin.isatty():
+            print("  Not a terminal, and --accept-agpl --yes were not both given.")
+            print("  Refusing to pull 55 MB and an AGPL dependency unattended.")
+            return 1
+        print("  Type 'yes' to accept the AGPL terms and fetch it; anything else aborts.")
+        try:
+            if input("  > ").strip().lower() != "yes":
+                print("\n  Aborted. Nothing was downloaded.")
+                return 1
+        except (EOFError, KeyboardInterrupt):
+            print("\n  Aborted. Nothing was downloaded.")
+            return 1
+
+    import shutil
+    import subprocess
+    if not shutil.which("git"):
+        sys.exit("  git is not installed.")
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    print(f"\n  cloning {UPSTREAM} (depth 1) …")
+    r = subprocess.run(["git", "clone", "--depth", "1", "--single-branch",
+                        UPSTREAM, str(dest)])
+    if r.returncode != 0:
+        sys.exit("  clone failed — nothing installed.")
+
+    size = sum(f.stat().st_size for f in dest.rglob("*") if f.is_file()) // (1024 * 1024)
+    print(f"  cloned: {size} MB on disk at {dest}")
+
+    inst = dest / "install.sh"
+    if not inst.is_file():
+        print("\n  Upstream has no install.sh at the expected path.")
+        print(f"  Follow its README: {dest}/README.md")
+        return 0
+
+    if a.no_run:
+        print(f"\n  Cloned only, as asked. Run its installer yourself:")
+        print(f"    cd {dest} && ./install.sh")
+    else:
+        print("\n  Handing over to ARTEX's own installer. It will ask its own")
+        print("  questions (all-Docker, or a local build) — those are its, not ours.\n")
+        subprocess.run(["bash", str(inst)], cwd=str(dest))
+
+    print("\n  When it is up, give VATES its token and check the link:")
+    print(f'    printf \'%s\' \'<token>\' > "{VATES_HOME}/artex.token" && chmod 600 "{VATES_HOME}/artex.token"')
+    print("    vates artex status")
+    return 0
+
+
 def main() -> int:
     p = argparse.ArgumentParser(prog="vates artex", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
+    ins = sub.add_parser("install")
+    ins.add_argument("--dir", default=str(Path.home() / "ARTEX"))
+    ins.add_argument("--accept-agpl", action="store_true",
+                     help="state that you accept ARTEX's AGPL-3.0 terms")
+    ins.add_argument("--yes", action="store_true", help="skip the prompt (with --accept-agpl)")
+    ins.add_argument("--no-run", action="store_true", help="clone only; do not run its installer")
+    ins.set_defaults(fn=cmd_install)
     st = sub.add_parser("status"); st.set_defaults(fn=cmd_status)
     pu = sub.add_parser("push")
     pu.add_argument("--all", action="store_true", help="re-ship everything, ignore the watermark")

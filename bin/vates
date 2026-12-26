@@ -20,6 +20,7 @@
 #   vates cdp health <A|B>          harness self-test — run before trusting a null
 #   vates cdp eval <A|B> "<js>"     evaluate JS in the live tab
 #
+#   vates artex install             fetch ARTEX from upstream (AGPL, with consent)
 #   vates artex status              is the ARTEX recorder up and configured
 #   vates artex push                mirror this target's traffic into ARTEX
 #
@@ -39,7 +40,7 @@ PY="${VATES_PYTHON:-$VATES_HOME/.venv/bin/python}"
 [ -x "$PY" ] || PY="$(command -v python3)"
 
 die() { echo "vates: $*" >&2; exit 1; }
-usage() { sed -n '2,31p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,32p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
 
 cmd="${1:-}"; shift || true
 
