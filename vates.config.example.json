@@ -1,0 +1,26 @@
+{
+  "_comment": "Copy to $VATES_HOME/config.json (vates init does this). Nothing here belongs in git.",
+
+  "researcher_header": {
+    "_why": "Many programs mandate a header identifying the researcher. A request without it can get a valid finding voided. Set it per program before you touch the target.",
+    "name": "X-Bug-Bounty",
+    "value": "CHANGE-ME-your-handle"
+  },
+
+  "pace": {
+    "_why": "Seconds between requests, enforced machine-wide by tools/pace.py. Derive from the program's published limit and leave headroom: a 2 req/s ceiling does not mean sit at 2 req/s. Two scripts each 'politely' spaced is how an egress IP gets WAF-blocked for five hours.",
+    "seconds": 3.0,
+    "nav_seconds": 12.0
+  },
+
+  "browser": {
+    "_why": "Two persistent CDP profiles is the useful minimum: attacker account, victim account, and a control that proves the primitive works at all. Never incognito - MV3 extensions do not load there, so the mandated header is silently not sent.",
+    "profiles": { "A": 9222, "B": 9223 },
+    "lang": "en-US"
+  },
+
+  "workspace": {
+    "_why": "Per-target notes and evidence live here, OUTSIDE the repo, so engagement data can never be committed by accident.",
+    "path": "~/vates-workspace"
+  }
+}

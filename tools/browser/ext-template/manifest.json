@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "VATES researcher header",
+  "version": "1.0",
+  "description": "Attaches the program-mandated researcher-identification header to every request from this profile.",
+  "permissions": ["declarativeNetRequest"],
+  "host_permissions": ["<all_urls>"],
+  "declarative_net_request": {
+    "rule_resources": [{ "id": "vates", "enabled": true, "path": "rules.json" }]
+  }
+}

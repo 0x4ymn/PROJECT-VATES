@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# vates — one entrypoint for the whole rig.
+#
+#   vates init                      set up ~/.vates, the venv, and index the KB
+#   vates doctor                    check the environment; audit for secrets
+#
+#   vates target new <name>         create a scope file and open it in $EDITOR
+#   vates target set <name>         make it current (every sender reads this)
+#   vates target list|show
+#
+#   vates kb search "<question>"    semantic search across the knowledge base
+#   vates kb ingest [--source S]    re-index after editing kb/
+#   vates kb stats|record|payload-add
+#
+#   vates req <url> [...]           the standard scoped+paced+logged sender
+#   vates req-dup <url> [...]       duplicate / ordered headers (--selftest first)
+#
+#   vates browser build-ext         render the researcher-header extension
+#   vates browser launch <A|B>      start a CDP-controlled profile
+#   vates cdp health <A|B>          harness self-test — run before trusting a null
+#   vates cdp eval <A|B> "<js>"     evaluate JS in the live tab
+#
+#   vates learn emit "<SIGNAL>"     record a lesson (INSTINCT/DEADEND/CHAIN/PITFALL)
+#   vates learn list [--pending]    what has been learned, and what is waiting
+#   vates learn promote             reinforced lessons -> kb/techniques/learned.yaml
+#   vates learn push ["msg"]        audit, commit and push the repo
+#
+#   vates method [topic]            the hunting method, on demand
+set -euo pipefail
+
+VATES_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+export VATES_ROOT
+VATES_HOME="${VATES_HOME:-$HOME/.vates}"
+export VATES_HOME
+PY="${VATES_PYTHON:-$VATES_HOME/.venv/bin/python}"
+[ -x "$PY" ] || PY="$(command -v python3)"
+
+die() { echo "vates: $*" >&2; exit 1; }
+usage() { sed -n '2,28p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
+
+cmd="${1:-}"; shift || true
+
+case "$cmd" in
+  ""|-h|--help|help) usage ;;
+
+  init)    exec bash "$VATES_ROOT/install.sh" "$@" ;;
+  doctor)  exec "$PY" "$VATES_ROOT/tools/doctor.py" "$@" ;;
+
+  kb)
+    sub="${1:-}"; shift || true
+    [ -n "$sub" ] || die "usage: vates kb <search|ingest|stats|record|payload-add|wordlist-add> ..."
+    PYTHONPATH="$VATES_ROOT/kb${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m vates_kb.cli "$sub" "$@"
+    ;;
+
+  target)
+    sub="${1:-list}"; shift || true
+    mkdir -p "$VATES_HOME/scope" "$VATES_HOME/state"
+    case "$sub" in
+      new)
+        name="${1:?usage: vates target new <name>}"
+        f="$VATES_HOME/scope/$name.json"
+        [ -f "$f" ] && die "scope file already exists: $f"
+        cat > "$f" <<JSON
+{
+  "target": "$name",
+  "hosts": [],
+  "wildcards": [],
+  "excluded": [],
+  "notes": "Paste the program's own scope wording here, verbatim. Record what is OUT as carefully as what is in."
+}
+JSON
+        echo "created $f"
+        [ -n "${EDITOR:-}" ] && "$EDITOR" "$f"
+        ;;
+      set)
+        name="${1:?usage: vates target set <name>}"
+        [ -f "$VATES_HOME/scope/$name.json" ] || die "no scope file for '$name' — vates target new $name"
+        echo "$name" > "$VATES_HOME/state/current-target"
+        echo "current target: $name"
+        ;;
+      list)
+        echo "current: $(cat "$VATES_HOME/state/current-target" 2>/dev/null || echo '(none)')"
+        ls -1 "$VATES_HOME/scope"/*.json 2>/dev/null | xargs -r -n1 basename | sed 's/\.json$//' | sed 's/^/  /'
+        ;;
+      show)
+        name="${1:-$(cat "$VATES_HOME/state/current-target" 2>/dev/null || true)}"
+        [ -n "$name" ] || die "no current target"
+        cat "$VATES_HOME/scope/$name.json"
+        ;;
+      *) die "unknown: vates target $sub" ;;
+    esac
+    ;;
+
+  req)      exec "$PY" "$VATES_ROOT/tools/req.py" "$@" ;;
+  req-dup)  exec "$PY" "$VATES_ROOT/tools/req_dup.py" "$@" ;;
+  pace)     exec "$PY" "$VATES_ROOT/tools/pace.py" "$@" ;;
+  cdp)      exec "$PY" "$VATES_ROOT/tools/cdp/cdp.py" "$@" ;;
+
+  browser)
+    sub="${1:-}"; shift || true
+    case "$sub" in
+      build-ext) exec "$PY" "$VATES_ROOT/tools/browser/build_ext.py" "$@" ;;
+      launch)    exec bash "$VATES_ROOT/tools/browser/launch.sh" "$@" ;;
+      *) die "usage: vates browser <build-ext|launch>" ;;
+    esac
+    ;;
+
+  learn)    exec "$PY" "$VATES_ROOT/tools/learn.py" "$@" ;;
+
+  method)
+    topic="${1:-}"
+    d="$VATES_ROOT/methodology"
+    if [ -z "$topic" ]; then
+      ls -1 "$d" | sed 's/^/  /'
+      echo
+      echo "read one with: vates method <name>   (e.g. vates method 01-waves)"
+    else
+      f="$(ls "$d" | grep -i -- "$topic" | head -1 || true)"
+      [ -n "$f" ] || die "no methodology page matching '$topic'"
+      ${PAGER:-less} "$d/$f"
+    fi
+    ;;
+
+  *) die "unknown command '$cmd' — try: vates help" ;;
+esac

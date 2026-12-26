@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""
+doctor — check the rig, and audit the repository for things that must never ship.
+
+Two modes:
+
+  vates doctor            environment check: deps, config, KB, scope, browser.
+  vates doctor --audit    repository audit. Run this before every push.
+
+WHY THE AUDIT EXISTS
+VATES is published. The machine it is developed on also holds live engagement
+data: client hostnames, session cookies, API tokens, findings under embargo,
+and the operator's real identity. Exactly one mistake — a stray evidence file,
+a pasted token in a note — turns an open-source release into a disclosure
+incident, for a client who never agreed to it.
+
+So the audit is a hard gate, not advice. It fails loudly and it is meant to be
+wired into a pre-push hook.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+VATES_HOME = Path(os.environ.get("VATES_HOME", str(Path.home() / ".vates")))
+ROOT = Path(os.environ.get("VATES_ROOT", str(Path(__file__).resolve().parents[1])))
+
+OK, BAD, WARN = "\033[1;32m ok \033[0m", "\033[1;31mFAIL\033[0m", "\033[1;33mwarn\033[0m"
+
+# ---------------------------------------------------------------- audit rules
+# Paths that must never appear in the repository at all.
+FORBIDDEN_PATHS = [
+    r"(^|/)\.env$", r"(^|/)\.creds$", r"(^|/)secrets?/",
+    r"(^|/)\.profile-", r"(^|/)cookies?\.(txt|json|sqlite)$",
+    r"(^|/)evidence/", r"(^|/)submissions?/", r"(^|/)requests\.jsonl$",
+    r"(^|/)rag\.db$", r"(^|/)model-notes\.md$",
+    r"\.pem$", r"\.key$", r"(^|/)id_(rsa|ed25519)",
+    r"(^|/)NOTES\.md$", r"(^|/)RESUME\.md$", r"(^|/)HANDOFF",
+]
+
+# Content patterns that indicate a leak. Each is (name, regex, explanation).
+SECRET_PATTERNS = [
+    ("private key block", r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+     "a private key is in the tree"),
+    ("AWS access key", r"\bAKIA[0-9A-Z]{16}\b", "AWS access key id"),
+    ("GitHub token", r"\bgh[pousr]_[A-Za-z0-9]{20,}\b", "GitHub token"),
+    ("Slack token", r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b", "Slack token"),
+    ("Google API key", r"\bAIza[0-9A-Za-z_\-]{35}\b", "Google API key"),
+    ("JWT", r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
+     "a JSON Web Token — may be a live session"),
+    ("bearer header", r"[Aa]uthorization:\s*(Bearer|Basic)\s+[A-Za-z0-9+/=._-]{16,}",
+     "an Authorization header with a real-looking credential"),
+    # Any /home/<name>/ whose <name> is not a well-known generic. /home/carlos
+    # is a PortSwigger lab user, /home/vsphere-ui a target service account,
+    # /home/user a documentation placeholder - all legitimate in write-ups. A
+    # real operator username is not, and that is what this catches.
+    ("home path",
+     r"/home/(?!(?:user|users|kali|root|ubuntu|debian|admin|test|carlos|"
+     r"vsphere-ui|www-data|vagrant|docker|ec2-user|azureuser|pi|"
+     r"username|youruser|\$|<)[/\s\"'`]*)[a-z][a-z0-9_-]{1,31}/",
+     "an absolute path naming a real user account"),
+    ("private IP", r"\b(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b",
+     "an RFC1918 address — may identify a client's internal network"),
+]
+
+# Where a match is EXPECTED because the file teaches the pattern. Reference and
+# skill material is full of example payloads: 169.254.169.254, a sample Bearer
+# header, a specimen JWT. Those are the content, not a leak.
+#
+# Note what is NOT allowlisted anywhere: "home path". An absolute /home/<user>/
+# path is a leak wherever it appears — it names a real person and usually means
+# a file was copied off a working machine without being generalised. There is no
+# legitimate reason for one to ship, so it fails everywhere but in this file.
+TEACHING_PATHS = [
+    r"^kb/corpus/",       # third-party reference prose
+    r"^kb/techniques/",   # our technique notes cite payload shapes
+    r"^kb/payloads/",     # payload tables are payloads by definition
+    r"^methodology/",     # the method quotes example payloads
+    r"^skills/",          # hunt-* skills are payload documentation
+    r"^commands/",
+    r"^docs/",
+    r"^tools/recon/",     # scanners CONTAIN the secret regexes they hunt for,
+                          # and carry offline self-test fixtures
+    r"^hooks/",           # same: the secret sink is built out of secret patterns
+    r"^tools/learn\.py$",  # the scrub gate likewise
+    r"^vendor/",          # third-party code with its own test fixtures
+    r"^tools/doctor\.py$",
+]
+NEVER_ALLOWED = {"home path"}
+
+
+def _allowlisted(rel: str, pattern_name: str) -> bool:
+    if pattern_name in NEVER_ALLOWED:
+        return re.search(r"^tools/doctor\.py$", rel) is not None
+    return any(re.search(p, rel) for p in TEACHING_PATHS) or \
+        re.search(r"^tools/doctor\.py$", rel) is not None
+
+
+def _git_files(root: Path) -> list[str]:
+    import subprocess
+    r = subprocess.run(["git", "-C", str(root), "ls-files"],
+                       capture_output=True, text=True)
+    if r.returncode == 0 and r.stdout.strip():
+        return r.stdout.splitlines()
+    return [str(p.relative_to(root)) for p in root.rglob("*")
+            if p.is_file() and ".git/" not in str(p)]
+
+
+def audit(root: Path, strict_paths_only: bool = False) -> int:
+    print(f"auditing {root}\n")
+    failures: list[str] = []
+    warnings: list[str] = []
+    files = _git_files(root)
+    print(f"  {len(files)} tracked files")
+
+    for rel in files:
+        for pat in FORBIDDEN_PATHS:
+            if re.search(pat, rel):
+                failures.append(f"forbidden path: {rel}  (matched {pat})")
+
+    # Symlinks are audited by their TARGET, not their contents. A link committed
+    # from a working machine carries that machine's absolute path in the object
+    # itself, and the content scan never sees it: a link to a directory is not
+    # is_file(), and a link to a file is read as whatever it points at. It is
+    # also simply broken for anyone who clones. Both reasons are blocking.
+    for rel in files:
+        p = root / rel
+        if p.is_symlink():
+            tgt = os.readlink(p)
+            if os.path.isabs(tgt) or tgt.startswith("~") or ".." in tgt:
+                failures.append(
+                    f"symlink escapes the repo: {rel} -> {tgt}  "
+                    f"(leaks a local path and breaks on clone; commit the real files)")
+            else:
+                warnings.append(f"symlink in tree: {rel} -> {tgt}")
+
+    if not strict_paths_only:
+        for rel in files:
+            p = root / rel
+            if not p.is_file() or p.stat().st_size > 2_000_000:
+                continue
+            try:
+                text = p.read_text(errors="replace")
+            except Exception:
+                continue
+            for name, rx, why in SECRET_PATTERNS:
+                for m in re.finditer(rx, text):
+                    line = text[:m.start()].count("\n") + 1
+                    msg = f"{name} in {rel}:{line} — {why}"
+                    (warnings if _allowlisted(rel, name) else failures).append(msg)
+
+    print()
+    for w in warnings[:15]:
+        print(f"  {WARN}  {w}")
+    if len(warnings) > 15:
+        print(f"        … and {len(warnings) - 15} more allowlisted matches")
+    for f in failures:
+        print(f"  {BAD}  {f}")
+
+    print()
+    if failures:
+        print(f"\033[1;31mAUDIT FAILED — {len(failures)} blocking issue(s). "
+              f"Do not push.\033[0m")
+        return 1
+    print(f"\033[1;32mAUDIT PASSED\033[0m "
+          f"({len(warnings)} expected matches inside reference material)")
+    return 0
+
+
+def environment() -> int:
+    rc = 0
+
+    def check(label, good, detail=""):
+        nonlocal rc
+        print(f"  [{OK if good else BAD}] {label}" + (f"  {detail}" if detail else ""))
+        if not good:
+            rc = 1
+
+    print("environment\n")
+    check("python >= 3.10", sys.version_info >= (3, 10), sys.version.split()[0])
+    for mod in ("yaml", "numpy", "curl_cffi", "websocket"):
+        try:
+            __import__(mod)
+            check(f"module {mod}", True)
+        except ImportError:
+            check(f"module {mod}", False, "pip install -r kb/requirements.txt")
+
+    cfg = VATES_HOME / "config.json"
+    check("config present", cfg.is_file(), str(cfg))
+    if cfg.is_file():
+        c = json.loads(cfg.read_text())
+        rh = c.get("researcher_header") or {}
+        configured = bool(rh.get("name") and rh.get("value")
+                          and "CHANGE" not in str(rh.get("value")))
+        check("researcher_header configured", configured,
+              "" if configured else "a program that mandates it will void findings")
+
+    db = VATES_HOME / "data" / "rag.db"
+    check("knowledge base indexed", db.is_file(),
+          f"{db.stat().st_size // 1024} KiB" if db.is_file() else "run: vates kb ingest")
+
+    cur = VATES_HOME / "state" / "current-target"
+    t = cur.read_text().strip() if cur.is_file() else ""
+    check("target selected", bool(t), t or "run: vates target set <name>")
+    if t:
+        sf = VATES_HOME / "scope" / f"{t}.json"
+        if sf.is_file():
+            s = json.loads(sf.read_text())
+            n = len(s.get("hosts", [])) + len(s.get("wildcards", []))
+            check("scope non-empty", n > 0, f"{n} entries, "
+                  f"{len(s.get('excluded', []))} excluded")
+
+    ext = VATES_HOME / "browser" / "ext"
+    check("researcher-header extension built", ext.is_dir(),
+          "" if ext.is_dir() else "run: vates browser build-ext")
+    return rc
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(prog="vates doctor")
+    ap.add_argument("--audit", action="store_true",
+                    help="audit the repository for data that must not ship")
+    ap.add_argument("--paths-only", action="store_true",
+                    help="with --audit: skip content scanning")
+    ap.add_argument("--root", default=str(ROOT))
+    a = ap.parse_args()
+    if a.audit:
+        return audit(Path(a.root), a.paths_only)
+    return environment()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

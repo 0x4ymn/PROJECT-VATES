@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Never commit engagement data or local state. VATES keeps all of it OUTSIDE
+# the repo by design ($VATES_HOME and $VATES_WORKSPACE), but belt and braces:
+.env
+*.creds
+secrets/
+evidence/
+submissions/
+requests.jsonl
+rag.db
+model-notes.md
+.profile-*
+cookies.txt
+cookies.json
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Local config carries your handle and per-program settings
+config.json
+!vates.config.example.json
+
+# Editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/

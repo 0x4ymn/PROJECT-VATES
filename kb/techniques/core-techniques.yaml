@@ -1,0 +1,466 @@
+# pi-hunt Techniques Knowledge Base
+#
+# Curated, high-signal techniques used by top bug-bounty hunters, organized by
+# vulnerability class. Each entry becomes one (or more) RAG chunks: it is
+# embedded and made semantically searchable so any subagent can ask
+# "how do the best hunters approach <X>" and get concrete, battle-tested moves.
+#
+# Schema per entry:
+#   id:        stable unique slug
+#   class:     vuln class / topic
+#   title:     short human title
+#   severity:  typical severity band when it lands
+#   payout:    rough observed bounty band (calibration only)
+#   tags:      list for filtering
+#   technique: the actual method — what to do, in order
+#   signals:   what tells you this surface is worth pursuing
+#   pitfalls:  why hunters get false positives / what triagers reject
+#   refs:      pointers (writeup patterns, CWE, etc.)
+
+techniques:
+  - id: ssrf-cloud-metadata-imds
+    class: SSRF
+    title: SSRF to cloud metadata (IMDS) for credential theft
+    severity: critical
+    payout: "$3.5k–$50k"
+    tags: [ssrf, cloud, aws, gcp, azure, imds, metadata, rce-adjacent]
+    technique: >
+      Find any server-side URL fetch: webhook, image/avatar import, PDF/HTML
+      renderer, link preview, "import from URL", OIDC discovery URL, SSO
+      metadata URL, RSS/feed import, headless-browser screenshotter. Point it at
+      169.254.169.254 (AWS), metadata.google.internal (GCP, needs header
+      Metadata-Flavor: Google), or 169.254.169.254/metadata (Azure, needs
+      Metadata: true). If a blunt hit is filtered, escalate with: alternate IP
+      encodings (0x7f, decimal, octal, IPv6 ::ffff:169.254.169.254), DNS rebinding,
+      open-redirect chaining (allowlisted host 302→metadata), and gopher:// or
+      file:// where the client allows it. For IMDSv2, you need a PUT to fetch the
+      token then a GET with X-aws-ec2-metadata-token — only possible if the SSRF
+      sink lets you control method/headers (rare but high value).
+    signals: >
+      Server makes the outbound request (timing, callback to your collaborator,
+      via: 1.1 google headers, response reflects fetched content). A blind sink
+      that hits your OOB host from a cloud egress IP is already strong.
+    pitfalls: >
+      Allowlists that only permit specific hosts kill most attempts — prove the
+      bypass (CRLF/host-injection in the URL parser) before claiming. A callback
+      to your host alone is blind SSRF (medium) unless you can read a response or
+      reach metadata (high/critical). Don't claim IMDS without showing the role
+      name / token shape actually came back.
+    refs: [CWE-918, "Capital One breach pattern", "OIDC discovery SSRF"]
+
+  - id: oauth-redirect-uri-takeover
+    class: OAuth/ATO
+    title: redirect_uri / state weaknesses → account takeover
+    severity: critical
+    payout: "$5k–$50k+"
+    tags: [oauth, oidc, sso, ato, redirect, csrf, pkce]
+    technique: >
+      Enumerate the authorize endpoint params. Test redirect_uri for: prefix-only
+      match (victim.com.evil.com), path-traversal (/cb/../open), subdomain wildcards,
+      and registered-but-forgotten URIs. If the IdP stores your evil redirect, a
+      post-login code/token is delivered to you. Combine with: missing/static
+      `state` (login CSRF), `response_type=token` downgrade to leak tokens in the
+      fragment, open Dynamic Client Registration to register an attacker client,
+      and leaking code via Referer to an attacker resource on the redirect page.
+      For mobile/POS flows, alternate grant types often skip the strict checks the
+      web flow enforces.
+    signals: >
+      authorize endpoint accepts attacker redirect_uri (302 with code/continue= to
+      your host), CORS ACAO:* on token endpoints, code_verifier returned to an
+      unauthenticated caller, SameSite=None session cookies.
+    pitfalls: >
+      Exact-match redirect_uri + PKCE + single-use codes defeats most of this —
+      prove the IdP actually delivers the secret to your origin (show the continue=
+      / fragment), not just that an error page rendered.
+    refs: [CWE-601, CWE-352, "RFC 6749 3.1.2.2", "RFC 9700"]
+
+  - id: idor-bola-sequential-and-uuid
+    class: IDOR/BOLA
+    title: Object-level authz bypass on IDs (read AND write)
+    severity: high
+    payout: "$1k–$20k"
+    tags: [idor, bola, access-control, api, graphql, mass-assignment]
+    technique: >
+      For every object reference (id, uuid, slug, filename, GraphQL node id) try:
+      another tenant's id, inc/ decrement, swap your id for a victim's, and the
+      same id across HTTP verbs (GET allowed but PUT/PATCH/DELETE unchecked is a
+      common gap). UUIDs are not security — harvest them from other responses,
+      emails, JS bundles, or list endpoints. Prioritize WRITE BOLA (changing a
+      victim's record) over read — it scores higher. Test GraphQL batching and
+      alias abuse to bypass per-object checks. Mass-assignment: add fields like
+      role, isAdmin, ownerId, price to the body.
+    signals: >
+      Numeric/sequential ids, the same id echoed in multiple endpoints, an API
+      that authenticates the session but not the object owner, list endpoints that
+      leak other tenants' ids.
+    pitfalls: >
+      Prove cross-tenant by reading/altering data that is provably NOT yours
+      (use two accounts). A 200 with your own data re-fetched is not IDOR. Watch
+      for server-side ownership re-derivation (the secure pattern).
+    refs: [CWE-639, CWE-862, CWE-285, "OWASP API1:2023 BOLA"]
+
+  - id: race-limit-and-money
+    class: Race condition
+    title: TOCTOU races on limits, redemption, and balance
+    severity: high
+    payout: "$2k–$30k"
+    tags: [race, toctou, payment, coupon, invite, limit]
+    technique: >
+      Anywhere a check precedes a state change — coupon/gift-card redemption,
+      withdrawal, "one per user" invite/vote, plan-seat limit, follow/like — fire
+      N concurrent identical requests (single-packet attack via HTTP/2, or Turbo
+      Intruder last-byte sync). Goal: redeem once-only value multiple times, exceed
+      a limit, or create duplicate state. Pair with IDOR to race a victim's object.
+    signals: >
+      Endpoints that decrement a balance, enforce uniqueness, or apply a one-time
+      discount; no idempotency key; no row lock visible (response timing varies).
+    pitfalls: >
+      Show the duplicated outcome (two redemptions, negative balance, 2 seats from
+      1), not just two 200s. Many frameworks lock the row — a clean negative is a
+      valid result, not a finding.
+    refs: [CWE-362, "single-packet attack", "Turbo Intruder"]
+
+  - id: cache-deception-and-poisoning
+    class: Web cache
+    title: Web cache deception / poisoning
+    severity: high
+    payout: "$2k–$25k"
+    tags: [cache, cdn, deception, poisoning, akamai, cloudflare]
+    technique: >
+      DECEPTION: request /account/info.css (or .js/.png) — if the CDN caches by
+      extension but the origin ignores the suffix and returns the authenticated
+      page, the victim's private response gets cached at a public URL you can then
+      fetch. POISONING: find unkeyed inputs (X-Forwarded-Host, X-Forwarded-Scheme,
+      odd headers) that reflect into the response; poison a cached resource so all
+      users get your injected content (XSS, redirect). Probe cache with distinct
+      cache-buster query params and watch X-Cache/Age headers.
+    signals: >
+      CDN present (Cloudflare/Akamai/Fastly), responses with Age/X-Cache, static
+      extension routing, header values reflected in body or Location.
+    pitfalls: >
+      Prove a SECOND client gets the cached secret/payload (use a clean session).
+      A single-session reflection is not poisoning.
+    refs: [CWE-525, "Kettle web cache entanglement", "X-Forwarded-Host poisoning"]
+
+  - id: rce-ssti-and-deser
+    class: RCE
+    title: SSTI / deserialization / framework RCE
+    severity: critical
+    payout: "$5k–$100k+"
+    tags: [rce, ssti, deserialization, spring, jinja, nextjs, php]
+    technique: >
+      Fingerprint the framework first, then aim the right primitive: Jinja2/Twig
+      SSTI ({{7*7}} → {{config}} → RCE gadget), Spring SpEL/Thymeleaf, .NET/Java
+      deserialization (ysoserial gadget into a cookie/viewstate/serialized param),
+      PHP unserialize() POP chains, Next.js middleware bypass + RSC prototype
+      pollution, Ruby Marshal. Confirm code exec out-of-band (DNS/HTTP callback)
+      before touching the filesystem. PHP mail() with -X writes a webshell.
+    signals: >
+      Template errors that reflect math, version banners, serialized blobs in
+      cookies/params (rO0, TzoX, base64 of a class name), debug pages.
+    pitfalls: >
+      OOB callback proves exec; reflected {{49}} alone can be sandboxed. Stay
+      non-destructive — prove exec, don't pop a shell on prod.
+    refs: [CWE-94, CWE-502, CWE-1336, "ysoserial", "tplmap patterns"]
+
+  - id: xss-stored-and-chained
+    class: XSS
+    title: XSS that chains to real impact
+    severity: medium
+    payout: "$500–$10k"
+    tags: [xss, stored, dom, csp, ato]
+    technique: >
+      Hunt stored over reflected. Test every field that renders elsewhere
+      (display name, org name, support ticket, filename, SVG upload). For DOM XSS,
+      trace sources (location, postMessage, localStorage) to sinks (innerHTML,
+      eval, document.write). Bypass weak CSP via JSONP endpoints, allowed CDNs, or
+      nonce reuse. Escalate self-XSS with login/logout CSRF or a cache-poison
+      delivery. Aim the payload at an admin context (blind XSS via Collaborator)
+      for ATO-grade impact.
+    signals: >
+      Input reflected without context-correct encoding, SVG/HTML upload, a CSP
+      with unsafe-inline or wide allowlists, admin panels that render user content.
+    pitfalls: >
+      Server-side allowlists on names defeat many stored attempts. Self-XSS with
+      no delivery is not a finding; show victim execution.
+    refs: [CWE-79, "blind XSS", "DOM Invader"]
+
+  - id: smuggling-desync
+    class: Request smuggling
+    title: HTTP request smuggling / desync
+    severity: critical
+    payout: "$5k–$30k"
+    tags: [smuggling, desync, cl-te, te-cl, h2]
+    technique: >
+      Against front-end/back-end pairs (CDN→origin), test CL.TE / TE.CL / TE.TE
+      and HTTP/2 downgrade desync. Use timing-based detection first (delayed
+      response on a crafted request), then prove with a benign prefix that
+      captures the next request or returns another user's response. H2.CL and H2.TE
+      via header smuggling on HTTP/2 front ends.
+    signals: >
+      Distinct front-end and back-end servers, Transfer-Encoding handling quirks,
+      connection reuse, timing anomalies on ambiguous length.
+    pitfalls: >
+      Prove cross-request impact (capture/poison) carefully and non-destructively —
+      smuggling can hit other real users; keep PoC to your own requests.
+    refs: [CWE-444, "Kettle HTTP desync", "h2 downgrade"]
+
+  - id: subdomain-takeover-dangling
+    class: Takeover
+    title: Dangling DNS / subdomain takeover
+    severity: high
+    payout: "$1k–$10k"
+    tags: [takeover, dns, cname, cloud]
+    technique: >
+      Enumerate subdomains, resolve CNAMEs, find ones pointing at de-provisioned
+      services (S3, Azure App Service/Front Door, GitHub Pages, Heroku, Unbounce,
+      SendGrid, Fastly). Confirm the target service returns its "unclaimed" 404 /
+      NXDOMAIN-origin signal, then verify the service still allows claiming that
+      name.
+    signals: >
+      CNAME → third-party host that 404s with the provider's claim page; AFD/App
+      Service origin NXDOMAIN; S3 NoSuchBucket.
+    pitfalls: >
+      Provider-specific: many (Unbounce, GitHub) now require ownership
+      verification — a 404 is necessary but NOT sufficient. Don't write a takeover
+      candidate on a single timeout/000; require a provider-specific orphan signal
+      or two independent indicators.
+    refs: [CWE-350, "can-i-take-over-xyz"]
+
+  - id: llm-prompt-injection-and-tools
+    class: AI/LLM
+    title: Prompt injection, tool/function abuse, RAG leakage
+    severity: high
+    payout: "$2k–$25k (fast-growing)"
+    tags: [llm, ai, prompt-injection, mcp, rag, agent]
+    technique: >
+      For chatbots/agents/MCP surfaces: indirect prompt injection (poison a page,
+      doc, or RAG source the model will read) to override instructions, exfiltrate
+      the system prompt, or call tools with attacker intent. Test for tool/function
+      abuse (can the model be steered to hit internal URLs = LLM-driven SSRF, or
+      run privileged actions). Probe RAG "sources" metadata that leaks internal KB
+      even on refused queries. Check for output-handling XSS (model returns HTML/JS
+      rendered unsanitized).
+    signals: >
+      Any chat/agent endpoint, MCP/tool protocol, "sources"/citations in responses,
+      a model that can fetch URLs or call functions.
+    pitfalls: >
+      Distinguish a model "saying" something from a real security boundary cross.
+      Leaking the system prompt is low unless it contains secrets; tool-abuse that
+      reaches internal systems or another user's data is the high-value version.
+    refs: ["OWASP LLM Top 10", "indirect prompt injection", CWE-200]
+
+  - id: recon-jsrecon-secrets
+    class: Recon
+    title: JS bundle / source-map mining for secrets and routes
+    severity: varies
+    payout: "varies (force-multiplier)"
+    tags: [recon, javascript, sourcemap, secrets, api-keys]
+    technique: >
+      Pull every JS bundle and any .map files. Beautify and grep for: API hosts,
+      hidden routes, feature flags, role checks, hardcoded keys (AWS AKIA, Google
+      AIza, AppSync da2-, SendGrid SG., Firebase config, Algolia, Stripe live).
+      Map the full API surface from the client router before touching the server.
+      Firebase config → test RTDB /.json and Firestore REST without auth. AppSync
+      da2- key → test API scope directly.
+    signals: >
+      Webpack bundles, exposed .map, inline config objects, da2-/AIza/AKIA strings.
+    pitfalls: >
+      A key in client JS may be intentionally public (e.g., Firebase apiKey is not
+      a secret by itself) — prove it grants access that should be gated.
+    refs: ["source-map disclosure", CWE-200, CWE-798]
+
+  - id: triage-discipline
+    class: Meta
+    title: What makes a report get PAID (triager lens)
+    severity: meta
+    payout: "n/a"
+    tags: [triage, reporting, impact, evidence]
+    technique: >
+      Lead with proven impact, not theory. Reproduce from zero in copy-paste curl
+      with real values and expected output after each step. Include a negative
+      control that proves the positive is real. Anchor severity to the program's
+      own bounty table. Name exact fields/records exposed. Subtract existing
+      defenses before claiming worst case. One finding per report; chain components
+      explicitly when they combine to Tier-1.
+    signals: "n/a"
+    pitfalls: >
+      Empty-200 'bypasses', self-XSS, missing-header noise, staging-only leaks,
+      and theoretical impact get closed. 'Needs more evidence' usually means you
+      didn't show the second account / the read-back / the fired callback.
+    refs: ["business-impact skill", "strict-triager"]
+
+# =============================================================================
+# Chain Class — Structured escalation patterns for multi-step exploits
+# =============================================================================
+# Schema per Chain entry:
+#   id:                  stable unique slug (chain-<class>-<target>)
+#   class:               Chain
+#   title:               short human title
+#   trigger_signal:      the low/info signal that activates this pattern
+#   preconditions:       what must already be true for the chain to fire
+#   gadget_granted:      what the first link gives you (the primitive)
+#   escalation_target:   what the chain aims to achieve
+#   tier:                1 (critical) or 2 (high)
+#   precedent:           real-world example or writeup
+#   payout_band:         observed payout range when this chain lands
+#   origin:              where this pattern was learned
+#   detection_heuristic: how to spot the trigger signal during a hunt
+#   negative_control:    what to test to disconfirm (avoid over-chaining)
+#   route_to:            which specialist(s) should validate
+#   status:              active | needs-validation | retired
+
+chains:
+  - id: chain-ssrf-redirect-metadata
+    class: Chain
+    title: "SSRF + open redirect → cloud metadata credential theft"
+    trigger_signal: "Any server-side URL fetch + a same-origin or allowlisted open redirect"
+    preconditions:
+      - "SSRF sink exists (link preview, webhook, import, feed subscribe)"
+      - "An open redirect on an allowlisted domain is available"
+      - "Target runs on cloud infrastructure (AWS/GCP/Azure)"
+    gadget_granted: "Ability to redirect the SSRF to arbitrary internal IPs (bypass allowlist)"
+    escalation_target: "Read IMDS credentials → full cloud account takeover"
+    tier: 1
+    precedent: "Capital One 2019; Azure OpenAI CVE-2025-53767 (CVSS 10.0)"
+    payout_band: "$10k–$50k"
+    origin: "casefile + public writeups"
+    detection_heuristic: >
+      Look for: (a) any endpoint accepting a URL param that the server fetches,
+      (b) any open redirect on the same domain or allowlisted domains,
+      (c) cloud provider fingerprints in response headers (x-amz-*, x-goog-*).
+    negative_control: >
+      Confirm the redirect is actually followed by the SSRF client (not just
+      reflected). Confirm the metadata IP is reachable from the SSRF egress
+      (not all VPCs route to 169.254.169.254). IMDSv2 blocks GET-only clients.
+    route_to: [ssrf-hunter, security-analyzer]
+    status: active
+
+  - id: chain-ssrf-content-type-launder
+    class: Chain
+    title: "SSRF + content-type filter → internal data exfil via HTML endpoint"
+    trigger_signal: "SSRF reaching internal services but body filtered by content-type (e.g. only text/html extracted)"
+    preconditions:
+      - "SSRF can reach internal hosts (proven connectivity)"
+      - "Body extraction is gated on Content-Type header matching"
+      - "At least one internal endpoint serves HTTP 200 + text/html"
+    gadget_granted: "Partial internal network access (oracle only, no body read)"
+    escalation_target: "Full internal body exfiltration from any text/html endpoint"
+    tier: 1
+    precedent: "Yahoo Lumin SSRF 2026 (case_d1ecc0b706); content-type gate = header-only prefix match"
+    payout_band: "$5k–$15k"
+    origin: "model-notes (confirmed hunt finding)"
+    detection_heuristic: >
+      After confirming SSRF internal reach: (a) map the content-type filter by
+      serving different CTs from attacker-controlled URL, (b) identify which CT
+      values pass, (c) enumerate internal endpoints that return 200 + passing CT
+      (admin UIs, Swagger, documentation, login pages, error pages).
+    negative_control: >
+      Verify the filter is actually CT-based (not body sniffing). Confirm internal
+      endpoint returns HTTP 200 specifically (non-200 may be swallowed). Test that
+      extraction actually returns meaningful data, not just empty metadata.
+    route_to: [ssrf-hunter, bypass-innovator]
+    status: active
+
+  - id: chain-idor-race-sequential
+    class: Chain
+    title: "IDOR + race condition + sequential tokens → mass data exposure"
+    trigger_signal: "Sequential or predictable object IDs on a multi-step flow"
+    preconditions:
+      - "Object IDs are sequential or guessable (numeric, short UUID, timestamp-based)"
+      - "A multi-step operation has a race window between authorization check and action"
+      - "No per-request rate limiting on the enumerable endpoint"
+    gadget_granted: "Read/write access to one object out of authorization scope"
+    escalation_target: "Mass enumeration of all objects (PII, records, transactions)"
+    tier: 1
+    precedent: "Healthcare platform IDOR+race 2026 (millions of records)"
+    payout_band: "$10k–$50k"
+    origin: "writeup-intel skill"
+    detection_heuristic: >
+      Look for: (a) numeric or sequential IDs in API responses or URLs,
+      (b) multi-step flows where step N trusts the result of step N-1 without
+      re-validating, (c) time-of-check/time-of-use gaps in auth logic.
+    negative_control: >
+      Confirm the IDOR gives access to ANOTHER user's data (not your own with
+      different ID). Confirm the race window exists by showing the inconsistent
+      state (not just fast requests). One cross-account read is needed minimum.
+    route_to: [idor-logic-hunter, race-condition-hunter]
+    status: active
+
+  - id: chain-oauth-openredirect-code-theft
+    class: Chain
+    title: "Open redirect on redirect_uri domain → OAuth code/token theft → ATO"
+    trigger_signal: "Open redirect on any host accepted by redirect_uri validation"
+    preconditions:
+      - "OAuth/OIDC flow uses authorization code or implicit grant"
+      - "redirect_uri validation allows a host that has an open redirect"
+      - "The redirect leaks the code/token in the URL (fragment or query)"
+    gadget_granted: "Ability to route the OAuth callback to attacker-controlled URL"
+    escalation_target: "Steal authorization code → exchange for access token → full ATO"
+    tier: 1
+    precedent: "Multiple programs; Shopify $22.5k (POS alt flow); ali alhassoun SSO bypass 2026"
+    payout_band: "$5k–$50k+"
+    origin: "casefile + writeup-intel"
+    detection_heuristic: >
+      (a) Map all hosts accepted by redirect_uri (test subdomains, path traversal,
+      registered-but-unused URIs). (b) For each accepted host, scan for open
+      redirects (?next=, ?url=, ?return=, ?done=, /redirect/*). (c) Check if
+      response_type=code leaks the code to the redirect target.
+    negative_control: >
+      Confirm the code is actually delivered to the attacker URL (not consumed
+      server-side before redirect). Confirm the code is exchangeable without
+      PKCE code_verifier. Show the token grants meaningful access (not a
+      limited scope that's useless).
+    route_to: [oauth-hunter, security-analyzer]
+    status: active
+
+  - id: chain-cache-deception-auth
+    class: Chain
+    title: "Web cache deception + authenticated endpoint → credential theft at scale"
+    trigger_signal: "CDN/cache layer + path normalization difference between cache and origin"
+    preconditions:
+      - "Target uses a CDN or reverse proxy with caching enabled"
+      - "Path normalization differs between cache key and origin routing"
+      - "Authenticated endpoints return sensitive data in cacheable responses"
+    gadget_granted: "Ability to cache an authenticated response under a public path"
+    escalation_target: "Steal auth tokens, session data, or PII from cached responses"
+    tier: 1
+    precedent: "Web Cache Deception at scale (2024-2026); Akamai CVE-2025-32094 ($221k)"
+    payout_band: "$10k–$50k"
+    origin: "writeup-intel + public research"
+    detection_heuristic: >
+      (a) Identify CDN (CF-Ray, x-cache, x-amz-cf-*, akamai-*). (b) Test path
+      confusion: /account/settings/nonexist.css (does origin serve /account/settings
+      while cache keys on .css extension?). (c) Check if response varies by auth
+      (Cookie/Authorization header) but cache ignores Vary.
+    negative_control: >
+      Confirm the cached response actually contains sensitive data (not a generic
+      page). Confirm a second unauthenticated request to the same path retrieves
+      the victim's data. Time-bound: cache TTL must be long enough to exploit.
+    route_to: [cache-poison-hunter, security-analyzer]
+    status: active
+
+  - id: chain-selfxss-csrf-ato
+    class: Chain
+    title: "Self-XSS + CSRF → exploitable stored XSS → session theft → ATO"
+    trigger_signal: "Self-XSS in a profile/settings field + missing CSRF on the update endpoint"
+    preconditions:
+      - "XSS exists but only fires in the victim's own session context (self-XSS)"
+      - "The endpoint that stores the XSS payload has no CSRF protection"
+      - "The XSS-rendered page is accessible within an authenticated session"
+    gadget_granted: "Stored XSS that only the attacker can trigger on themselves"
+    escalation_target: "Victim visits attacker page → CSRF plants XSS → next login triggers payload → ATO"
+    tier: 1
+    precedent: "$62.5k Facebook self-XSS + CSRF chain"
+    payout_band: "$5k–$62.5k"
+    origin: "writeup-intel"
+    detection_heuristic: >
+      (a) Find any self-XSS (profile name, bio, settings, notes that render only
+      for yourself). (b) Check if the endpoint storing that value has CSRF
+      protection. (c) Verify the XSS fires in a context with session cookies.
+    negative_control: >
+      Confirm CSRF actually works cross-origin (SameSite cookie, Origin check).
+      Confirm the XSS fires in a privileged context (not a sandboxed iframe).
+      Show cookie exfil or action execution, not just alert().
+    route_to: [xss-hunter, security-analyzer]
+    status: active

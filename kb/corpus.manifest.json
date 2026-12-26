@@ -1,0 +1,42 @@
+{
+  "_comment": [
+    "The corpus that ships WITH VATES. 'root' is resolved relative to kb/ when it",
+    "is not an absolute path, so this file has no machine-specific paths in it.",
+    "",
+    "These directories are vendored, not cloned: they are yours to edit. Add your",
+    "own bypasses and notes straight into the markdown, then re-index with",
+    "  vates kb ingest --source corpus",
+    "",
+    "To add a PRIVATE corpus that must never reach this repo (client docs, an",
+    "engagement wiki), put it in $VATES_HOME/data/corpus.json using the same",
+    "schema with an absolute root. VATES merges that file on top of this one.",
+    "",
+    "'exclude' is a plain substring test on the lowercased path relative to root.",
+    "Be specific: '/readme.md' would drop every per-folder README, which is where",
+    "PayloadsAllTheThings keeps all of its content."
+  ],
+  "corpus": [
+    { "name": "payloadsallthethings", "root": "corpus/payloadsallthethings",
+      "tags": ["payloads", "bypass", "web", "reference"],
+      "exclude": ["contributing.md", "code_of_conduct.md", "_template"] },
+
+    { "name": "bb-tips-tricks", "root": "corpus/bb-tips-tricks",
+      "tags": ["tips", "methodology", "bypass", "payloads"], "exclude": [] },
+
+    { "name": "bb-notes", "root": "corpus/bb-notes",
+      "tags": ["methodology", "threat-model", "mindset"], "exclude": [] },
+
+    { "name": "awesome-web-security", "root": "corpus/awesome-web-security",
+      "tags": ["research", "bibliography", "papers", "index"], "exclude": [] },
+
+    { "name": "auth-bypass-headers", "root": "corpus/auth-bypass-headers",
+      "tags": ["auth-bypass", "403-bypass", "headers"], "exclude": [] }
+  ],
+  "payload_sets": [
+    { "name": "csp-jsonp-gadgets", "path": "payloads/csp-jsonp-gadgets.tsv",
+      "vclass": "xss",
+      "tags": "xss,csp-bypass,jsonp,callback,script-src-allowlist",
+      "use": "When a target CSP allowlists a third-party domain, look it up here for a JSONP/callback endpoint that runs JS under that allowlisted origin",
+      "origin": "https://github.com/renniepak/CSPBypass" }
+  ]
+}

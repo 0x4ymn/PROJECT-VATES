@@ -1,0 +1,4 @@
+# VATES knowledge base
+numpy>=1.24
+PyYAML>=6.0
+model2vec>=0.3        # static embeddings: fast, CPU-only, no GPU or API key
