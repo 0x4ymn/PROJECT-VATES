@@ -53,6 +53,7 @@ def ingest_techniques(store: VectorStore) -> int:
         print(f"[ingest] no techniques files in {TECHNIQUES_DIR}")
         return 0
     entries = []
+    chains = []
     seen = set()
     for f in files:
         try:
@@ -60,6 +61,15 @@ def ingest_techniques(store: VectorStore) -> int:
         except Exception as e:
             print(f"[ingest] SKIP {f.name}: {e}")
             continue
+        # `chains:` is a second top-level key with its own schema. It is the
+        # research that turns a medium into a critical, so it has to be
+        # searchable; reading only `techniques:` silently buried it.
+        for c in doc.get("chains", []) or []:
+            cid = c.get("id")
+            if not cid or cid in seen:
+                continue
+            seen.add(cid)
+            chains.append(c)
         for t in doc.get("techniques", []) or []:
             tid = t.get("id")
             if not tid or tid in seen:
@@ -87,6 +97,30 @@ def ingest_techniques(store: VectorStore) -> int:
             "metadata": {"class": t.get("class"), "severity": t.get("severity"),
                           "tags": t.get("tags", []), "payout": t.get("payout")},
         })
+
+    for c in chains:
+        pre = c.get("preconditions") or []
+        text = (
+            f"{c.get('title','')}\nCHAIN  Class: {c.get('class','Chain')}  "
+            f"Tier: {c.get('tier','')}  Payout: {c.get('payout_band','')}\n"
+            f"TRIGGER: {str(c.get('trigger_signal','')).strip()}\n"
+            f"PRECONDITIONS: {'; '.join(map(str, pre))}\n"
+            f"GADGET: {str(c.get('gadget_granted','')).strip()}\n"
+            f"ESCALATES TO: {str(c.get('escalation_target','')).strip()}\n"
+            f"DETECTION: {str(c.get('detection_heuristic','')).strip()}\n"
+            f"NEGATIVE CONTROL: {str(c.get('negative_control','')).strip()}\n"
+            f"PRECEDENT: {c.get('precedent','')}"
+        )
+        chunks.append({
+            "id": _sid("technique", c["id"]),
+            "source": "techniques", "kind": "chain",
+            "ref": c["id"], "title": c.get("title"),
+            "program": None, "text": text,
+            "metadata": {"class": c.get("class", "Chain"), "tier": c.get("tier"),
+                         "payout": c.get("payout_band"),
+                         "escalation_target": c.get("escalation_target")},
+        })
+
     store.delete_source("techniques")
     return store.upsert(chunks)
 
