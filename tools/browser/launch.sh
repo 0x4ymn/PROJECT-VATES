@@ -37,8 +37,20 @@ sys.stdout.write(str(p.get('$PROFILE','')))
 ")"
 [ -n "$PORT" ] || { echo "profile '$PROFILE' is not in $CFG (browser.profiles)" >&2; exit 1; }
 
+# exported by bin/vates; derived here too so the script also works run directly
+VATES_ROOT="${VATES_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
+
 EXT="$VATES_HOME/browser/ext"
 [ -d "$EXT" ] || { echo "researcher-header extension not built — run: vates browser build-ext" >&2; exit 1; }
+
+# An extension built while another programme was selected keeps sending that
+# programme's handle. Identifying your traffic as the wrong researcher, or as
+# the right one on the wrong programme, voids a finding just as surely as
+# sending no header. Rebuild rather than launch a stale one.
+if ! python3 "$VATES_ROOT/tools/browser/build_ext.py" --check-stale >/dev/null 2>&1; then
+  echo "researcher header changed since the extension was built — rebuilding" >&2
+  python3 "$VATES_ROOT/tools/browser/build_ext.py" >&2 || exit 1
+fi
 
 DATA_DIR="$VATES_HOME/browser/profile-$PROFILE"
 mkdir -p "$DATA_DIR"
