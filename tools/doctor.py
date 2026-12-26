@@ -110,6 +110,48 @@ def _git_files(root: Path) -> list[str]:
             if p.is_file() and ".git/" not in str(p)]
 
 
+GENERIC_LABELS = {
+    "com", "net", "org", "www", "api", "app", "web", "dev", "cdn", "shop",
+    "mail", "blog", "docs", "test", "demo", "prod", "stage", "staging",
+    "github", "gitlab", "google", "amazonaws", "cloudfront", "azure",
+    "localhost", "example", "invalid", "local", "internal",
+}
+
+
+def _scope_hosts() -> set[str]:
+    """Every host named in every scope file you hold.
+
+    These are live engagement targets. Nothing in a public repository should
+    name one, so the audit refuses a push that does -- the same gate
+    `vates learn` applies to a lesson, applied to the whole tree.
+    """
+    import json
+    home = Path(os.environ.get("VATES_HOME", str(Path.home() / ".vates")))
+    hosts: set[str] = set()
+    for f in (home / "scope").glob("*.json"):
+        try:
+            sc = json.loads(f.read_text())
+        except Exception:
+            continue
+        for key in ("hosts", "wildcards", "excluded"):
+            for h in sc.get(key, []) or []:
+                h = str(h).lstrip("*.").lower().strip()
+                if not h or "." not in h:
+                    continue
+                hosts.add(h)
+                # The bare brand word is the leak that matters: "acme" slips
+                # into prose where "www.acme.com" never would. Three letters is
+                # a real brand length, so the floor is 3 with a denylist of
+                # words that are infrastructure rather than identity.
+                brand = h.split(".")[-2] if h.count(".") >= 1 else ""
+                if len(brand) >= 3 and brand not in GENERIC_LABELS:
+                    hosts.add(brand)
+        n = str(sc.get("name", "")).lower().strip()
+        if len(n) > 3:
+            hosts.add(n)
+    return hosts
+
+
 def audit(root: Path, strict_paths_only: bool = False) -> int:
     print(f"auditing {root}\n")
     failures: list[str] = []
@@ -137,6 +179,28 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
                     f"(leaks a local path and breaks on clone; commit the real files)")
             else:
                 warnings.append(f"symlink in tree: {rel} -> {tgt}")
+
+    # A target name is engagement data wherever it appears -- in a technique,
+    # a skill, a doc or a comment. There is no teaching-path exemption for it.
+    targets = _scope_hosts()
+    if targets and not strict_paths_only:
+        import re as _re
+        for rel in files:
+            if rel.startswith(("vendor/", "kb/corpus/")):
+                continue          # third-party reference prose, not ours
+            p_ = root / rel
+            if not p_.is_file() or p_.is_symlink() or p_.stat().st_size > 2_000_000:
+                continue
+            try:
+                body = p_.read_text(errors="ignore").lower()
+            except Exception:
+                continue
+            for h in targets:
+                if _re.search(rf"\b{_re.escape(h)}\b", body):
+                    failures.append(
+                        f"target name in {rel}: '{h}' is a host or programme from "
+                        f"your scope files — engagement data must not be published")
+                    break
 
     if not strict_paths_only:
         for rel in files:
