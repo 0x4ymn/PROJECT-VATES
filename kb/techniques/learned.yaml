@@ -1,0 +1,83 @@
+# Learned in the field.
+#
+# Written by `vates learn promote` from reinforced signals. Each entry was
+# emitted during a real engagement and passed the scrub gate: no target
+# names, no credentials, no live URLs. Edit them freely — this is a normal
+# technique file and the glob picks it up.
+
+techniques:
+
+  - id: learned-deadend-057bd10a
+    class: header-pollution
+    title: "duplicate HTTP headers are folded with comma-space before the application sees them, so a single value..."
+    severity: informational
+    payout: "n/a"
+    tags: [deadend, header-pollution, learned]
+    technique: >
+      duplicate HTTP headers are folded with comma-space before the application sees them, so a single value reaches validator and actor alike — there is no first-wins/last-wins disagreement to exploit behind a normalising edge
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-instinct-b06160c3
+    class: header-pollution
+    title: "prove header folding before reading anything into a duplicate-header result — send the same pair joined by..."
+    severity: informational
+    payout: "n/a"
+    tags: [header-pollution, instinct, learned]
+    technique: >
+      prove header folding before reading anything into a duplicate-header result — send the same pair joined by comma and by comma-space in single headers; if one matches the duplicate-header response exactly, the stack folded it and the lane is transport, not logic when an edge proxy normalises requests
+    signals: >
+      Applies when: an edge proxy normalises requests
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-pitfall-062d45fe
+    class: parsing
+    title: "an error string that names a function from your second input reads like proof that the second input executed..."
+    severity: informational
+    payout: "n/a"
+    tags: [learned, parsing, pitfall]
+    technique: >
+      an error string that names a function from your second input reads like proof that the second input executed; check whether a single malformed input already produces that identical string before concluding chained execution
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-instinct-cccae0a9
+    class: dsl
+    title: "when a header carries a small server-side directive language, enumerate the vocabulary from the client bundle..."
+    severity: informational
+    payout: "n/a"
+    tags: [dsl, instinct, learned]
+    technique: >
+      when a header carries a small server-side directive language, enumerate the vocabulary from the client bundle first — if every candidate outside the known set returns 'unknown', no transport trick reaches a privileged one and the whole lane is dead on impact when the client builds the header from a joined list
+    signals: >
+      Applies when: a header carries a small server-side directive language, enumerate the vocabulary from the client bundle first — if every candidate outside the known set returns 'unknown', no transport trick reaches a privileged one and the whole lane is dead on impact
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-pitfall-6c9ead2f
+    class: instruments
+    title: "a scope guard that refuses in-scope and out-of-scope hosts alike is not a strict guard, it is an unloaded..."
+    severity: informational
+    payout: "n/a"
+    tags: [instruments, learned, pitfall]
+    technique: >
+      a scope guard that refuses in-scope and out-of-scope hosts alike is not a strict guard, it is an unloaded config — self-test with a host you KNOW is in scope and require an ALLOW before trusting any refusal
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]

@@ -86,7 +86,7 @@ def _call(method: str, path: str, payload=None, timeout=10):
 # ---------------------------------------------------------------- evidence log
 def _log_path() -> Path:
     ws = Path(os.environ.get("VATES_WORKSPACE", str(Path.home() / "vates-workspace")))
-    cur = VATES_HOME / "current-target"
+    cur = VATES_HOME / "state" / "current-target"
     target = cur.read_text().strip() if cur.is_file() else ""
     if not target:
         return Path()
