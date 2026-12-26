@@ -84,17 +84,82 @@ def _call(method: str, path: str, payload=None, timeout=10):
 
 
 # ---------------------------------------------------------------- evidence log
-def _log_path() -> Path:
-    ws = Path(os.environ.get("VATES_WORKSPACE", str(Path.home() / "vates-workspace")))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import evidence as _ev                     # noqa: E402
+
+
+def _target() -> str:
     cur = VATES_HOME / "state" / "current-target"
-    target = cur.read_text().strip() if cur.is_file() else ""
-    if not target:
-        return Path()
-    return ws / target / "evidence" / "requests.jsonl"
+    return (cur.read_text().strip() if cur.is_file() else "") or ""
+
+
+def _log_path() -> Path:
+    # tools/evidence.py owns this path for every lane. artex used to work it
+    # out again here, which is how a recorder ends up reading a file nothing
+    # writes to.
+    return _ev.path() if _target() else Path()
 
 
 def _watermark() -> Path:
-    return VATES_HOME / "artex.watermark"
+    """How far we have pushed THIS target's log.
+
+    It used to be one count in one file for the whole machine, while the log it
+    counts is per target. Switch programme and the number was simply wrong in
+    whichever direction hurt: a high watermark against a short new log pushed
+    NOTHING and reported "up to date", so a programme's traffic silently never
+    reached the recorder; and coming back the other way it re-shipped hundreds
+    of exchanges the recorder already had. Neither failed loudly.
+    """
+    d = VATES_HOME / "state" / "artex"
+    d.mkdir(parents=True, exist_ok=True)
+    t = _target() or "unscoped"
+    wm = d / f"{t}.watermark"
+
+    # one-time migration: adopt the old machine-wide count for this target
+    legacy = VATES_HOME / "artex.watermark"
+    if legacy.is_file() and not wm.exists():
+        try:
+            wm.write_text(legacy.read_text().strip() or "0")
+            legacy.rename(legacy.with_suffix(".watermark.migrated"))
+            print(f"[artex] migrated the machine-wide watermark to '{t}' "
+                  f"(it only ever described one target)")
+        except Exception:
+            pass
+    return wm
+
+
+def _read_watermark(total: int) -> int:
+    """Never trust a watermark longer than the log it indexes.
+
+    A truncated or rotated log with a stale count would skip everything in the
+    new file for ever.
+    """
+    wm = _watermark()
+    try:
+        n = int(wm.read_text().strip())
+    except Exception:
+        return 0
+    if n > total:
+        print(f"[artex] watermark {n} is past the end of a {total}-line log — "
+              f"the log was truncated or rotated; pushing it from the start")
+        return 0
+    return max(0, n)
+
+
+def _as_map(h) -> dict:
+    """ARTEX wants a header MAP. req.py stores request headers as an ordered
+    list of pairs, because order and duplicates are themselves evidence, so a
+    list was being posted where a map was promised. Duplicates are joined the
+    way HTTP itself folds them rather than silently losing all but the last."""
+    if isinstance(h, dict):
+        return {str(k): str(v) for k, v in h.items()}
+    out: dict[str, str] = {}
+    for e in h or []:
+        if not (isinstance(e, (list, tuple)) and len(e) == 2):
+            continue
+        k, v = str(e[0]), str(e[1])
+        out[k] = f"{out[k]}, {v}" if k in out else v
+    return out
 
 
 def _exchange(rec: dict) -> dict | None:
@@ -105,9 +170,9 @@ def _exchange(rec: dict) -> dict | None:
         "method": rec["method"],
         "url": rec["url"],
         "status": int(rec.get("status") or 0),
-        "requestHeaders": rec.get("req_headers") or {},
+        "requestHeaders": _as_map(rec.get("req_headers")),
         "requestBody": rec.get("body") or "",
-        "responseHeaders": rec.get("resp_headers") or {},
+        "responseHeaders": _as_map(rec.get("resp_headers")),
         "responseBody": rec.get("resp_body") or "",
     }
 
@@ -131,8 +196,8 @@ def cmd_status(a) -> int:
         print("log    no evidence log for the current target yet")
         return 0
     total = sum(1 for _ in p.open())
-    sent = int(_watermark().read_text()) if _watermark().is_file() else 0
-    print(f"log    {p}")
+    sent = _read_watermark(total)
+    print(f"log    {p}   (target: {_target() or 'none'})")
     print(f"       {total} logged, {max(0, total - sent)} not yet pushed")
     return 0
 
@@ -148,7 +213,7 @@ def cmd_push(a) -> int:
         return 0
 
     lines = p.read_text().splitlines()
-    start = 0 if a.all else (int(_watermark().read_text()) if _watermark().is_file() else 0)
+    start = 0 if a.all else _read_watermark(len(lines))
     pending = lines[start:]
     if not pending:
         print("up to date — nothing to push.")
@@ -189,7 +254,6 @@ def cmd_push(a) -> int:
         print(f"  batch {i//BATCH + 1}: {code}  {json.dumps(body)[:100] if isinstance(body, dict) else body[:100]}")
 
     if not a.all and not a.tag:
-        _watermark().parent.mkdir(parents=True, exist_ok=True)
         _watermark().write_text(str(len(lines)))
     print(f"\ningested {ingested}, failed {failed}, of {len(exchanges)} exchanges")
     return 0
