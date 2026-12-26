@@ -1,3 +1,12 @@
+NOTE ON REDACTION (VATES)
+-------------------------
+The upstream table embeds live API keys inside some gadget URLs. They have been
+replaced with AIzaSy_REDACTED_SUPPLY_YOUR_OWN and similar. The gadget's value is
+the URL SHAPE and the callback parameter, not the key: when you find one of these
+endpoints on a target, you supply the key that target's own client is using.
+
+Republishing someone else's key adds nothing and trips every secret scanner.
+
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 
