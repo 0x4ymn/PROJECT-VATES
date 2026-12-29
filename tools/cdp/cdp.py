@@ -283,12 +283,12 @@ def _report_traffic(sink: list, tag: str, profile: str, expr: str) -> list[dict]
         if ok is False:
             offscope.append(rec)
     evidence.log({"tool": "cdp", "tag": tag, "profile": profile,
-                  "expr": expr[:400], "requests": sink,
+                  "expr": expr, "requests": sink,
                   "offscope": len(offscope)})
     for rec in offscope:
         host = urlparse(rec["url"]).hostname
         print(f"  !! OUT OF SCOPE: the tab sent {rec['method']} to {host} "
-              f"({rec['url'][:120]}). Logged. Scope was not enforced on it "
+              f"({evidence.scrub_text(rec['url'])[:120]}). Logged. Scope was not enforced on it "
               f"because the URL was not a literal in the expression.",
               file=sys.stderr)
     return offscope
