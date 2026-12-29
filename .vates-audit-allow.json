@@ -1,0 +1,7 @@
+{
+  "_comment": "Bare brand words the scope-name audit (tools/doctor.py) would otherwise flag because they collide with a host in a scope file, but which appear here only as GENERIC security vocabulary in the rig's shipped corpus — never as engagement data. Each suppresses the BARE WORD only; full hosts and brand-next-to-TLD still fail by design.",
+  "ordinary_words": {
+    "yeswehack": "Generic bug-bounty platform name. Appears in platform enumerations and a public PortSwigger-lab reference in the shipped corpus (commands/scope-aggregate.md, skills/exploit-completion/SKILL.md). Collides with a scope host but is not engagement data.",
+    "zendesk": "Generic SaaS provider. Appears in subdomain-takeover fingerprints, a TXT-verification-token list, and the takeover-detection service table in the shipped corpus (tools/recon/takeover_check.py, skills/offensive-osint/SKILL.md). Collides with a scope host (a customer uses it for support) but is not engagement data."
+  }
+}

@@ -1429,7 +1429,7 @@ When you find an issue on a bug-bounty target (HackerOne, Bugcrowd, Intigriti, Y
 | HackerOne | hackerone.com | Largest; strong scope-tracking; CVSS-based reward calc. |
 | Bugcrowd | bugcrowd.com | VRT (Vulnerability Rating Taxonomy) instead of CVSS for severity. |
 | Intigriti | intigriti.com | EU-strong; flexible scope models. |
-| YesWeHack | yeswehack.com | EU-headquartered; growing. |
+| YesWeHack | yeswehack[.]com | EU-headquartered; growing. |
 | HackenProof | hackenproof.com | Crypto/blockchain-focused programs. |
 | Open Bug Bounty | openbugbounty.org | Free for sites without official programs (only XSS/SSRF disclosure). |
 | security.txt | rfc9116 | Universal: every site should publish `/.well-known/security.txt`. |
