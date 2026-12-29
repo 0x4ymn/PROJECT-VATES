@@ -345,7 +345,7 @@ Watch for these CNAME targets + the corresponding "available for claim" response
 | Smartling | `*.smartling.com` | Domain is not configured |
 | Ngrok | `*.ngrok.io` | Tunnel not found |
 | Webflow | `*.webflow.io` | Site not found |
-| Zendesk | `*.zendesk.com` | `Help Center Closed` |
+| Zendesk | `*.zendesk[.]com` | `Help Center Closed` |
 | Cargo | `*.cargocollective.com` | `404 Not Found` (with cargo branding) |
 | Statuspage | `*.statuspage.io` | Not found |
 | Intercom | `*.intercom.help` | Not found |
@@ -554,7 +554,7 @@ dig +short TXT "$D" | grep -i 'v=spf1'
   - `include:_spf.google.com` → Google Workspace.
   - `include:spf.protection.outlook.com` → Microsoft 365.
   - `include:_spf.salesforce.com` → Salesforce.
-  - `include:mail.zendesk.com` → Zendesk customer.
+  - `include:mail.zendesk[.]com` → Zendesk customer.
   - `include:sendgrid.net` → SendGrid customer.
   - `include:mailgun.org` → Mailgun customer.
   - `include:_spf.atlassian.net` → Atlassian Cloud.
