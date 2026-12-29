@@ -27,7 +27,7 @@ Subdomain takeover is high-value because it allows an attacker to serve content 
 ## Attack Surface Signals
 
 **DNS signals:**
-- `CNAME` pointing to `*.github.io`, `*.gitlab.io`, `*.fastly.net`, `*.herokudns.com`, `*.wordpress.com`, `*.uservoice.com`, `*.zendesk.com`, `*.s3.amazonaws.com`, `*.azurewebsites.net`, `*.netlify.app`
+- `CNAME` pointing to `*.github.io`, `*.gitlab.io`, `*.fastly.net`, `*.herokudns.com`, `*.wordpress.com`, `*.uservoice.com`, `*.zendesk[.]com`, `*.s3.amazonaws.com`, `*.azurewebsites.net`, `*.netlify.app`
 - NXDOMAIN or `SERVFAIL` on the CNAME target while the parent record still exists
 - NS records delegating to registrars where the zone is no longer registered
 
@@ -241,9 +241,9 @@ The following coordinated-disclosure / writeup cases extend this skill with **mo
     - Year: reported Feb 2021, disclosed Nov 2022 — MSRC explicitly out-of-scope (relied on subdomain takeover), $0
 
 13. **Anonymous H1 — `admin-support.xyz.com` → unclaimed Zendesk → email interception → ATO** ([Writeup by 0xprial](https://0xprial.com/the-art-of-zendesk-hijacking/))
-    - Subclass: Zendesk help-desk takeover via `xyzdocs.zendesk.com` host-mapping
+    - Subclass: Zendesk help-desk takeover via `xyzdocs.zendesk[.]com` host-mapping
     - ATO chain: **YES** — researcher configured email forwarding on the hijacked Zendesk instance, intercepted `support@xyz.com` tickets containing payment info + password-reset emails, then triggered password resets on customer accounts that delivered reset links into the attacker's Zendesk inbox
-    - Claim flow: `dig CNAME` returns `xyzdocs.zendesk.com` (unregistered) → register free Zendesk trial → add `xyzdocs` as subdomain → enable host-mapping for `admin-support.xyz.com`
+    - Claim flow: `dig CNAME` returns `xyzdocs.zendesk[.]com` (unregistered) → register free Zendesk trial → add `xyzdocs` as subdomain → enable host-mapping for `admin-support.xyz.com`
     - Year: 2023 — payout per the 0xprial writeup (blog source; no public HackerOne report ID, treat as unverified)
 
 14. **Vercel deleted-project takeover** — a dangling `cname.vercel-dns.com` CNAME pointing to a removed Vercel project can be re-claimed by deploying a new project under that name.

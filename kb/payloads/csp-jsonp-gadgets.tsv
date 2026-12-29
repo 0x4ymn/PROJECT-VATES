@@ -287,14 +287,14 @@ storemapper-herokuapp-com.global.ssl.fastly.net	<script src="https://storemapper
 streetviewpixels-pa.googleapis.com	<script src="https://streetviewpixels-pa.googleapis.com/v1/tile?cb_client=apiv3&panoid=y8IQXMsYAZ2S9TCAFd_xNw&output=tile&x=0&y=0&zoom=0&nbt=1&fover=2&callback=alert(1)"></script>
 suggest.taobao.com	<script src="https://suggest.taobao.com/sug?callback=window.alert"></script>
 suggestqueries-clients6.youtube.com	<script src="https://suggestqueries-clients6.youtube.com/complete/search?client=youtube&q=$query&callback=alert"></script>
-support.zendesk.com	<script src="https://support.zendesk.com/accounts/reminder?callback=alert(window.location)//"></script>
+support.zendesk[.]com	<script src="https://support.zendesk[.]com/accounts/reminder?callback=alert(window.location)//"></script>
 sync.im-apps.net	<script src="https://sync.im-apps.net/imid/segment?callback=alert(1)&token=VXoW9wEaCAYxiIkb8Mzm7Q"></script>
 tagmanager.google.com	<script src="https://tagmanager.google.com/debug/api/vtinfo?gtm_auth=a-0uanYFkML7e3v7Vmxpwg&env_id=env-8&public_id=GTM-TWMCBFD&templates=&callback=alert"></script>
 tb.de17a.com	<script src="https://tb.de17a.com/api/pageView?callback=window.alert(window.origin)"></script>
 tebilisim.com	<script src="https://tebilisim.com/wp-json?_jsonp=window.alert"></script>
 termly.io	<script src="https://termly.io/wp-json?_jsonp=window.alert"></script>
 thebrave.io	<script src="https://thebrave.io/wp-json?_jsonp=window.alert"></script>
-thiscanbeanything.zendesk.com	<script src="https://thiscanbeanything.zendesk.com/sc/faye/?message=%5B%7B%22channel%22%3A%22%22%7D%5D&jsonp=window.alert"></script>
+thiscanbeanything.zendesk[.]com	<script src="https://thiscanbeanything.zendesk[.]com/sc/faye/?message=%5B%7B%22channel%22%3A%22%22%7D%5D&jsonp=window.alert"></script>
 tlx.3lift.com	<script src=https://tlx.3lift.com/header/auction?callback=alert(1)></script>
 tr.indeed.com	<script src="https://tr.indeed.com/m/newjobs?q=&l=&ts=1734358724474&callback=window.alert"></script>
 tr.snapchat.com	<script src="https://tr.snapchat.com/config/com/%27%29%3B%7Dcatch%28e%29%7B%7D%7D%3Balert%281%29%3B%21function%28%29%7Btry%7B%28%27.js"></script>
