@@ -10,7 +10,8 @@ live tab, issued as fetch() from the page's own origin, with the session the
 browser already holds.
 
 WHAT THIS GIVES YOU
-  health(profile)              harness self-test, no network — see below
+  health(profile)              harness self-test — see below
+  health --auth-probe URL      ask the SERVER whether the session is still live
   fetch(profile, url, ...)     ONE authenticated request from the tab's origin.
                                Scope-checked, paced and logged before it is
                                built. This is the subcommand you want.
@@ -662,8 +663,16 @@ def _summarise(sink: list) -> list[dict]:
              "status": r.get("status")} for r in sink]
 
 
-def health(profile: str) -> dict:
-    """Harness self-test. No network. Call this before believing any negative."""
+def health(profile: str, auth_probe: str | None = None) -> dict:
+    """Harness self-test. Call this before believing any negative.
+
+    Without --auth-probe this reads the tab's own state and sends nothing. That
+    is not enough to call a profile healthy: a session can expire while the tab
+    still renders the authenticated page it loaded before the cookie died, and
+    the title, origin and readyState all keep reporting the old truth (V15).
+    Pass --auth-probe with a path only a logged-in user may fetch, and health
+    asks the server instead of the document.
+    """
     probe = ("JSON.stringify({readyState:document.readyState,"
              "url:location.href.slice(0,120),origin:location.origin,"
              "title:document.title.slice(0,60),"
@@ -685,7 +694,45 @@ def health(profile: str) -> dict:
                         "reload the tab before probing.")
     if str(st.get("cookieLen", "")).startswith("DENIED"):
         problems.append("document.cookie unreadable — opaque/sandboxed document.")
+    if auth_probe:
+        st["auth_probe"] = auth_probe
+        js = (
+            "(async()=>{try{"
+            "const r=await fetch(" + json.dumps(auth_probe) + ",{credentials:'include'});"
+            "const t=await r.text();"
+            "return JSON.stringify({status:r.status,redirected:r.redirected,"
+            "final:String(r.url).slice(0,200),len:t.length,"
+            "login:/(type=[\"']?password|name=[\"']?(password|login)\b|"
+            "sign ?in|log ?in to|/customer/account/login)/i.test(t)});"
+            "}catch(e){return JSON.stringify({err:String(e).slice(0,200)})}})()"
+        )
+        try:
+            probe_raw = eval_js(profile, js, tag="cdp-health-auth")
+            a = json.loads(probe_raw) if isinstance(probe_raw, str) else {}
+        except Exception as exc:                       # noqa: BLE001
+            a = {"err": str(exc)[:200]}
+        st["auth"] = a
+        if a.get("err"):
+            problems.append(f"auth probe could not run ({a['err']}) — treat this "
+                            "profile as unknown, not healthy.")
+        elif a.get("redirected"):
+            problems.append(
+                f"auth probe REDIRECTED to {a.get('final')} — the session is not "
+                "live. Every authenticated fetch from this profile is landing on "
+                "a login page. Re-authenticate before probing.")
+        elif a.get("login"):
+            problems.append(
+                "auth probe returned a login page with no redirect — the session "
+                "is dead and the app answers 200 either way. Re-authenticate.")
+        elif a.get("status") and int(a["status"]) >= 400:
+            problems.append(f"auth probe returned HTTP {a['status']} — the path may "
+                            "be wrong, or access was refused. Not a healthy profile.")
+        else:
+            st["authed"] = True
+
     st.update({"profile": profile, "ok": not problems, "problems": problems})
+    if auth_probe and not problems:
+        st["why"] = "session verified against the server, not the rendered title"
     return st
 
 
@@ -697,6 +744,10 @@ def _main() -> None:
 
     h = sub.add_parser("health", help="harness self-test (run this first)")
     h.add_argument("profile")
+    h.add_argument("--auth-probe", metavar="URL", default=None,
+                   help="fetch a logged-in-only path and report whether the session "
+                        "is actually live. Without it, health can only read the "
+                        "document, which keeps reporting a session that has expired.")
 
     f = sub.add_parser("fetch", help="one authenticated request from the tab's origin")
     f.add_argument("profile")
@@ -736,7 +787,7 @@ def _main() -> None:
     a = p.parse_args()
     try:
         if a.cmd == "health":
-            out = health(a.profile)
+            out = health(a.profile, auth_probe=a.auth_probe)
             print(json.dumps(out, indent=2))
             sys.exit(0 if out.get("ok") else 1)
         if a.cmd == "gate":

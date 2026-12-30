@@ -24,6 +24,12 @@ later in the same December 2026 engagement. They collide at 7. Canonical ids bel
 | V11 | #10 | bundle miner blind to escaped/encoded hosts | **fixed 2026-12-28** |
 | V12 | #11 | scope file hand-patched, never re-derived | **fixed 2026-12-28** |
 | V13 | — | `js_miner` crashed on every CLI run (`NameError`) | **fixed 2026-12-28** |
+| V14 | — | `--control` read a bot wall as a signal | fixed |
+| V15 | — | `cdp health` reported ok for a logged-out profile | **fixed 2026-12-30** |
+| V16 | — | CDP rows reached the evidence log with no url, status or length | fixed |
+| V17 | — | evidence log under-reported header compliance | fixed |
+| V18 | — | publish audit degraded silently outside a git checkout | **fixed 2026-12-30** |
+| V19 | — | the installed build drifts from the repository, silently | open |
 
 ---
 
@@ -165,8 +171,14 @@ instrument reported healthy.
 This is the precise failure the doctrine's "self-test an instrument before
 believing a null" rule exists to prevent, and the instrument was the thing that
 lied. A health check that cannot distinguish "logged in" from "logged out" is
-not a health check. `health` must fetch a known authenticated-only path and
-report the redirect, not read a title. **Open.**
+not a health check.
+
+`health` now takes `--auth-probe URL`: it fetches a path only a logged-in user
+may read, with credentials, and reports `redirected`, the final URL, the HTTP
+status and whether the body looks like a login form. A redirect, a login-shaped
+body, or a 4xx each become a named problem and `ok: false`. Without the flag the
+output now says what it is -- a document read, not a session check -- so a bare
+`health` can no longer be mistaken for proof that a session is live. **Fixed.**
 
 ### V16 — `cdp` rows in the evidence log carried no url, status or length — FIXED
 
@@ -200,24 +212,55 @@ Had V16 been fixed without this, the log would have recorded, in writing, that a
 mandated header was missing when it was not — evidence that defames your own
 compliance. Verified live: wire headers show `X-Intigriti-Username: 4ymn`. **Fixed.**
 
-### V18 — the publish audit fails on artifacts it creates itself
+### V18 — the publish audit degrades silently outside a git checkout — FIXED
 
-`vates doctor --audit` walks the working tree, not the set of files git would
-publish. `__pycache__/` is in `.gitignore` and **zero** `.pyc` files are tracked,
-yet the audit reported 11 of them as blocking: *"an absolute path naming a real
-user account — do not push."* Nothing in them can ever reach the remote.
+`vates doctor --audit` reported 24 blocking issues, 11 of them `__pycache__`
+files: *"an absolute path naming a real user account -- do not push."* Nothing in
+them can ever reach the remote; `.gitignore` excludes them and git has never
+tracked one.
 
-Worse, the artifacts are self-inflicted. Deleting every `__pycache__` directory and
-re-running the audit reproduces the same 11 failures, because importing the tools
-regenerates the `.pyc` files before the walk reaches them. The audit manufactures
-its own blockers.
+**The first diagnosis was wrong and is corrected here.** I wrote that the audit
+"walks the working tree instead of the publishable set". It does not:
+`_git_files()` already asks `git ls-files --cached --others --exclude-standard`,
+which honours `.gitignore` correctly. Run inside the repository it returns zero
+`__pycache__` entries and the audit is clean of them.
 
-Effect: 24 reported failures, 11 phantom. The 13 real ones -- genuine scope-name
-hits in skill references -- were buried in noise, and an operator reading
-"AUDIT FAILED -- 24 blocking issues" has no way to tell which half matters.
+The real cause is the fallback. When `git ls-files` fails, `_git_files()` drops
+to `root.rglob("*")` with no ignore handling at all -- and it fails whenever the
+audit runs somewhere that is not a git checkout. The installed build at
+`~/vates-build/PROJECT-VATES` is exactly that: a copied tree with no `.git`. So
+`vates doctor --audit` on the PATH binary took the fallback every time, while the
+same audit run from `./bin/vates` inside the repo did not. One command, two
+behaviours, no message saying which had happened.
 
-Fix: the audit must enumerate publishable files (`git ls-files`, or honour
-`.gitignore`), never a raw filesystem walk.
+That is the worse half of the defect: the degradation was silent. The operator
+sees "AUDIT FAILED -- 24 blocking issues" and has no way to tell that 11 are
+artifacts of where the command was run from.
+
+Fixed: the fallback now re-applies the part of `.gitignore` that matters by hand
+-- skipping `__pycache__`, `.git`, cache and virtualenv directories, and
+compiled artifacts -- so the two paths agree. **Fixed.**
+
+### V19 — the installed build drifts from the repository, silently
+
+`vates` on `PATH` resolves to `~/vates-build/PROJECT-VATES`, a *copy* of the
+repository, not a link to it. Nothing keeps the two in step and nothing reports
+the gap. At the point V18 was diagnosed the copy was eleven files behind,
+including `tools/evidence.py` -- so the rig the operator was actually running
+did **not** contain the credential scrub from PR #2, while the repository did.
+
+Two consequences, both worse than the drift itself:
+
+* Every `vates test` run during this session exercised the build, not the edited
+  repository. The suite passed 124 assertions and that number was true of code
+  that was not the code under review. Verification was measuring the wrong tree.
+* A security fix can be merged, pushed and believed to be live while the running
+  tool still has the old behaviour.
+
+Mitigation for now: run `./bin/vates` from the checkout when verifying a change,
+and re-sync the build before operating. The real fix is for the build to be a
+symlink, or for `doctor` to compare the two trees and refuse to report healthy
+while they differ. **Open.**
 
 ## Still open
 

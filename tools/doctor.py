@@ -110,8 +110,28 @@ def _git_files(root: Path) -> list[str]:
                        capture_output=True, text=True)
     if r.returncode == 0 and r.stdout.strip():
         return r.stdout.splitlines()
-    return [str(p.relative_to(root)) for p in root.rglob("*")
-            if p.is_file() and ".git/" not in str(p)]
+
+    # Not a git checkout -- the installed build is one such place. The walk below
+    # is a fallback, not an equivalent: git would have applied .gitignore, so
+    # without it we re-apply the part that matters by hand. Build artifacts are
+    # not publishable by any route, and auditing them produced phantom blockers
+    # that buried the real hits (V18). Anything genuinely unpublishable that is
+    # ALSO untracked stays out of the audit, which is the correct trade: the
+    # audit exists to gate a push, and a push only ever carries tracked files.
+    skip_dirs = {"__pycache__", ".git", ".mypy_cache", ".pytest_cache",
+                 ".ruff_cache", "node_modules", ".venv", "venv", ".tox", ".idea"}
+    skip_suffixes = {".pyc", ".pyo", ".so", ".o", ".egg-info"}
+    out = []
+    for p in root.rglob("*"):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(root)
+        if skip_dirs & set(rel.parts):
+            continue
+        if p.suffix in skip_suffixes:
+            continue
+        out.append(str(rel))
+    return out
 
 
 GENERIC_LABELS = {
