@@ -96,3 +96,168 @@ techniques:
       Learned in the field and reinforced 1x. Confirm it still holds on
       the stack in front of you before relying on it.
     refs: [field-learned]
+
+  - id: learned-pitfall-8cdeb5ba
+    class: general
+    title: "a long-running hunt log's open-lead paragraph can be silently superseded by a later block in the same file...."
+    severity: informational
+    payout: "n/a"
+    tags: [learned, pitfall]
+    technique: >
+      a long-running hunt log's open-lead paragraph can be silently superseded by a later block in the same file. Before spending requests on a lead that a note calls untested or open, read forward to the next finding header and check the submitted package — the lead may have been closed hours later and the paragraph never edited. Cheaper than the requests it saves.
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-pitfall-abff6246
+    class: general
+    title: "when driving a browser over CDP, selecting the first tab of type page is non-deterministic. A read can land..."
+    severity: informational
+    payout: "n/a"
+    tags: [learned, pitfall]
+    technique: >
+      when driving a browser over CDP, selecting the first tab of type page is non-deterministic. A read can land on a stale tab and return a status that belongs to a different navigation — a false result that looks like the target refusing. Create a dedicated tab per run, navigate and read it, then close it.
+    signals: >
+      Applies when: driving a browser over CDP, selecting the first tab of type page is non-deterministic. A read can land on a stale tab and return a status that belongs to a different navigation — a false result that looks like the target refusing. Create a dedicated tab per run, navigate and read it, then close it.
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-pitfall-a15fd132
+    class: general
+    title: "to inject an extra query parameter through a launcher or redirector page, the ampersand must stay raw...."
+    severity: informational
+    payout: "n/a"
+    tags: [learned, pitfall]
+    technique: >
+      to inject an extra query parameter through a launcher or redirector page, the ampersand must stay raw. Percent-encoding the whole value folds the new parameter into the previous one, so it never becomes a parameter and the test returns a negative that belongs to the harness, not the target. Echo the final URL back before believing the result.
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-instinct-8c11c47c
+    class: general
+    title: "when a client-side router is handed a query parameter twice, the value becomes an array, and string methods..."
+    severity: informational
+    payout: "n/a"
+    tags: [instinct, learned]
+    technique: >
+      when a client-side router is handed a query parameter twice, the value becomes an array, and string methods called on it throw. Duplicate-parameter injection against a router is worth trying as a validation bypass, but expect a safe bail rather than a win: the throw usually drops the logic into its default branch. Distinguish that safe bail from a real block by watching where it lands.
+    signals: >
+      Applies when: a client-side router is handed a query parameter twice, the value becomes an array, and string methods called on it throw. Duplicate-parameter injection against a router is worth trying as a validation bypass, but expect a safe bail rather than a win: the throw usually drops the logic into its default branch. Distinguish that safe bail from a real block by watching where it lands.
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-instinct-12428c7c
+    class: scope
+    title: "pull the programme's live HTML page, not just the platform API — the API carries assets and ROE but NOT the..."
+    severity: informational
+    payout: "n/a"
+    tags: [instinct, learned, scope]
+    technique: >
+      pull the programme's live HTML page, not just the platform API — the API carries assets and ROE but NOT the out-of-scope vulnerability list when the platform is Intigriti
+    signals: >
+      Applies when: the platform is Intigriti
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-instinct-b2a27554
+    class: scope
+    title: "before trusting any scope refusal, switch to a target you KNOW has hosts and require ALLOW — a host-less or..."
+    severity: informational
+    payout: "n/a"
+    tags: [instinct, learned, scope]
+    technique: >
+      before trusting any scope refusal, switch to a target you KNOW has hosts and require ALLOW — a host-less or unloaded scope refuses everything and reads like strictness when starting any engagement
+    signals: >
+      Applies when: starting any engagement
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-pitfall-7584d058
+    class: mobile
+    title: "a Flutter app hides its business logic in libapp.so as Dart AOT; jadx returns thousands of classes that are..."
+    severity: informational
+    payout: "n/a"
+    tags: [learned, mobile, pitfall]
+    technique: >
+      a Flutter app hides its business logic in libapp.so as Dart AOT; jadx returns thousands of classes that are all plugins and SDKs, so a clean secrets grep over decompiled Java is NOT evidence the app holds no secrets
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-pitfall-3fc5cc4c
+    class: mobile
+    title: "a Google/Firebase API key in an APK is public by design and is not a finding; the real question is whether..."
+    severity: informational
+    payout: "n/a"
+    tags: [learned, mobile, pitfall]
+    technique: >
+      a Google/Firebase API key in an APK is public by design and is not a finding; the real question is whether the backing service is world-readable, and that service is usually a host the programme does not scope
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-instinct-1bd501c6
+    class: mobile
+    title: "when an Android security service is correctly exported=false, look for an exported component in the SAME..."
+    severity: informational
+    payout: "n/a"
+    tags: [instinct, learned, mobile]
+    technique: >
+      when an Android security service is correctly exported=false, look for an exported component in the SAME package that can be made to bind it — the private service is reachable from inside the app's own process when auditing exported components
+    signals: >
+      Applies when: an Android security service is correctly exported=false, look for an exported component in the SAME package that can be made to bind it — the private service is reachable from inside the app's own process
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-deadend-b4a83f49
+    class: automotive
+    title: "an in-car or firmware trust chain shipped inside a mobile app (p7b, signed car applications) is verified by..."
+    severity: informational
+    payout: "n/a"
+    tags: [automotive, deadend, learned]
+    technique: >
+      an in-car or firmware trust chain shipped inside a mobile app (p7b, signed car applications) is verified by hardware you do not own; weak crypto there cannot be taken past a reading without the device
+    signals: >
+      Applies when: general
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]
+
+  - id: learned-instinct-8fbc9d61
+    class: dedup
+    title: "check whether a bug class was already fixed once by the vendor before writing it up — a still-reachable..."
+    severity: informational
+    payout: "n/a"
+    tags: [dedup, instinct, learned]
+    technique: >
+      check whether a bug class was already fixed once by the vendor before writing it up — a still-reachable indirect route to a subsystem the vendor hardened years ago is a bypass claim, and carries high duplicate risk when public research exists on the component
+    signals: >
+      Applies when: public research exists on the component
+    pitfalls: >
+      Learned in the field and reinforced 1x. Confirm it still holds on
+      the stack in front of you before relying on it.
+    refs: [field-learned]

@@ -13,7 +13,12 @@
 #   vates kb stats|record|payload-add
 #
 #   vates scope <host|url> [...]    pre-flight: is this asset in scope?
+#   vates scope sync <tgt> --api ID  re-derive the scope file from the program
+#                                   list and show the diff (never patch by hand)
+#   vates preflight <M> <url>       layer 2: never_fire + destructive-verb read
 #   vates req <url> [...]           the standard scoped+paced+logged sender
+#       --control <url>             send a control too and print a VERDICT:
+#       --control-sub OLD=NEW       does this response discriminate anything?
 #   vates req-dup <url> [...]       duplicate / ordered headers (--selftest first)
 #
 #   vates recon enum --roots a.com  subdomains from CT logs + live HTTP probe
@@ -31,6 +36,9 @@
 #                                   (scoped, paced, logged — prefer this to eval)
 #   vates cdp eval <A|B> "<js>"     evaluate JS in the live tab (URLs scope-gated)
 #   vates cdp gate "<js>"           dry-run the scope gate on an expression
+#   vates cdp upload <A|B> <file>   put a real file into the page
+#       --selector <css>            an existing <input type=file>
+#       --click <css>               intercept the picker the control opens
 #
 #   vates artex install             fetch ARTEX from upstream (AGPL, with consent)
 #   vates artex status              is the ARTEX recorder up and configured
@@ -42,6 +50,7 @@
 #   vates learn push ["msg"]        audit, commit and push the repo
 #
 #   vates method [topic]            the hunting method, on demand
+#   vates test                      run the rig's own test suite
 set -euo pipefail
 
 VATES_ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -52,7 +61,11 @@ PY="${VATES_PYTHON:-$VATES_HOME/.venv/bin/python}"
 [ -x "$PY" ] || PY="$(command -v python3)"
 
 die() { echo "vates: $*" >&2; exit 1; }
-usage() { sed -n '2,32p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
+# Every leading comment line IS the usage. This was a hardcoded `sed -n '2,32p'`
+# range, so each command added after line 32 was invisible in --help until
+# somebody remembered to widen the window. Nobody ever did.
+usage() { awk 'NR>1{ if(/^#/){ sub(/^# ?/,""); print } else exit }' \
+            "$(readlink -f "${BASH_SOURCE[0]}")"; }
 
 cmd="${1:-}"; shift || true
 
@@ -74,6 +87,15 @@ case "$cmd" in
     case "$sub" in
       new)
         name="${1:?usage: vates target new <name>}"
+        # A mistyped flag used to become a target: `vates target new --help`
+        # silently created ~/.vates/scope/--help.json. A target name is a
+        # filename, so hold it to one.
+        case "$name" in
+          -*) die "'$name' looks like a flag, not a target name. usage: vates target new <name>" ;;
+        esac
+        case "$name" in
+          *[!A-Za-z0-9._-]*|*/*|.|..) die "invalid target name '$name' — use letters, digits, dot, dash, underscore" ;;
+        esac
         f="$VATES_HOME/scope/$name.json"
         [ -f "$f" ] && die "scope file already exists: $f"
         cat > "$f" <<JSON
@@ -82,7 +104,8 @@ case "$cmd" in
   "hosts": [],
   "wildcards": [],
   "excluded": [],
-  "notes": "Paste the program's own scope wording here, verbatim. Record what is OUT as carefully as what is in."
+  "assets": [],
+  "notes": "Paste the program's own scope wording here, verbatim. Record what is OUT as carefully as what is in. 'assets' is for NON-HOST targets (android/ios/device): {\"type\":\"android\",\"endpoint\":\"com.example.app\",\"tier\":2}."
 }
 JSON
         echo "created $f"
@@ -114,11 +137,18 @@ JSON
     esac
     ;;
 
-  scope)    exec "$PY" "$VATES_ROOT/tools/scope.py" "$@" ;;
+  scope)
+    if [ "${1:-}" = "sync" ]; then
+      shift
+      exec "$PY" "$VATES_ROOT/tools/scope_sync.py" "$@"
+    fi
+    exec "$PY" "$VATES_ROOT/tools/scope.py" "$@"
+    ;;
   req)      exec "$PY" "$VATES_ROOT/tools/req.py" "$@" ;;
   req-dup)  exec "$PY" "$VATES_ROOT/tools/req_dup.py" "$@" ;;
   pace)     exec "$PY" "$VATES_ROOT/tools/pace.py" "$@" ;;
   cdp)      exec "$PY" "$VATES_ROOT/tools/cdp/cdp.py" "$@" ;;
+  preflight) exec "$PY" "$VATES_ROOT/tools/preflight.py" "$@" ;;
 
   browser)
     sub="${1:-}"; shift || true
@@ -161,6 +191,17 @@ sys.stdout.write(str((c.get('browser') or {}).get('profiles',{}).get('$prof','')
 
   artex)    exec "$PY" "$VATES_ROOT/tools/artex.py" "$@" ;;
   learn)    exec "$PY" "$VATES_ROOT/tools/learn.py" "$@" ;;
+
+  test)
+    # The rig tests itself. A hunting tool whose scope gate is unverified is a
+    # hunting tool you cannot honestly stand behind in a report.
+    rc=0
+    for t in "$VATES_ROOT"/tests/test_*.py; do
+      echo "== $(basename "$t")"
+      "$PY" "$t" || rc=1
+    done
+    exit $rc
+    ;;
 
   method)
     topic="${1:-}"

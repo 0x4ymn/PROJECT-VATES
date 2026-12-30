@@ -34,3 +34,4 @@ config.json
 *.swp
 .idea/
 .vscode/
+.ruff_cache/

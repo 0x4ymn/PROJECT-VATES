@@ -173,17 +173,30 @@ def _scope_hosts() -> tuple[set[str], set[str]]:
             sc = json.loads(f.read_text())
         except Exception:
             continue
-        for key in ("hosts", "wildcards", "excluded"):
-            for h in sc.get(key, []) or []:
-                h = str(h).lstrip("*.").lower().strip()
-                if not h or "." not in h:
-                    continue
+        # Compile through scope.py so that every entry form is seen. A host
+        # written {"host": h, "paths": [...]} used to stringify to a dict
+        # repr here, so the audit simply did not know it was a host — a leak
+        # detector blind to exactly the entries the scope file is most careful
+        # about.
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import scope as _s                             # noqa: PLC0415
+            entries = [r.host for r in _s.compile_scope(sc)]
+        except Exception:
+            entries = []
+            for key in ("hosts", "wildcards", "excluded"):
+                for h in sc.get(key, []) or []:
+                    entries.append(h.get("host", "") if isinstance(h, dict) else h)
+        for h in entries:
+            h = str(h).lstrip("*.").lower().strip()
+            if h and "." in h:
                 hosts.add(h)
-                # Three letters is a real brand length, so the floor is 3 with
-                # a denylist of words that are infrastructure, not identity.
-                brand = h.split(".")[-2] if h.count(".") >= 1 else ""
-                if len(brand) >= 3 and brand not in GENERIC_LABELS:
-                    brands.add(brand)
+        for h in hosts:
+            # Three letters is a real brand length, so the floor is 3 with
+            # a denylist of words that are infrastructure, not identity.
+            brand = h.split(".")[-2] if h.count(".") >= 1 else ""
+            if len(brand) >= 3 and brand not in GENERIC_LABELS:
+                brands.add(brand)
         for key in ("name", "target"):
             n = str(sc.get(key, "")).lower().strip()
             if len(n) > 3:
@@ -436,12 +449,44 @@ def environment() -> int:
     cfg = VATES_HOME / "config.json"
     check("config present", cfg.is_file(), str(cfg))
     if cfg.is_file():
-        c = json.loads(cfg.read_text())
-        rh = c.get("researcher_header") or {}
+        # Resolve the header the way the SENDERS resolve it: the current
+        # target's scope file first, the global config only as a fallback.
+        # Reading config.json alone reported FAIL on a target configured
+        # exactly as the per-target checklist prescribes — a false alarm on a
+        # safety check, which is worse than no check, because it teaches the
+        # operator to scroll past this line.
+        rh, src = None, "config"
+        try:
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import researcher                                   # noqa: PLC0415
+            rh, _extra = researcher.resolve()
+            if rh:
+                src = "scope file" if researcher._from_scope()[0] else "config"
+        except Exception:
+            c = json.loads(cfg.read_text())
+            rh = c.get("researcher_header") or {}
+        rh = rh or {}
         configured = bool(rh.get("name") and rh.get("value")
                           and "CHANGE" not in str(rh.get("value")))
-        check("researcher_header configured", configured,
-              "" if configured else "a program that mandates it will void findings")
+        # A programme that mandates no header is a correct state, not a fault.
+        exempt = False
+        try:
+            import scope as _scope                              # noqa: PLC0415
+            sc = _scope.load_scope()
+            srh = sc.get("researcher_header")
+            if isinstance(srh, dict) and srh.get("name") is None \
+                    and not sc.get("headers"):
+                exempt = True
+        except Exception:
+            pass
+        if configured:
+            check("researcher_header configured", True, f"from {src}: {rh.get('name')}")
+        elif exempt:
+            check("researcher_header configured", True,
+                  "target's scope file states this programme mandates none")
+        else:
+            check("researcher_header configured", False,
+                  "a program that mandates it will void findings")
 
     db = VATES_HOME / "data" / "rag.db"
     check("knowledge base indexed", db.is_file(),
@@ -455,8 +500,15 @@ def environment() -> int:
         if sf.is_file():
             s = json.loads(sf.read_text())
             n = len(s.get("hosts", [])) + len(s.get("wildcards", []))
-            check("scope non-empty", n > 0, f"{n} entries, "
-                  f"{len(s.get('excluded', []))} excluded")
+            na = len([a for a in s.get("assets", []) if isinstance(a, dict)])
+            # Zero hosts is the CORRECT encoding of a mobile or hardware
+            # programme. Calling that a failure makes a right configuration
+            # indistinguishable from a broken one.
+            check("scope non-empty", (n + na) > 0,
+                  f"{n} host entries, {len(s.get('excluded', []))} excluded"
+                  + (f", {na} non-host assets" if na else "")
+                  + (" — host-less programme, no HTTP target is in scope"
+                     if na and n == 0 else ""))
 
     ext = VATES_HOME / "browser" / "ext"
     check("researcher-header extension built", ext.is_dir(),

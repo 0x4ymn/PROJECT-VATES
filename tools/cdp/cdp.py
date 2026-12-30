@@ -99,9 +99,49 @@ NAV_PACE = float(os.environ.get("VATES_NAV_PACE", "12.0"))
 
 LOOPBACK = {"127.0.0.1", "localhost", "::1", "[::1]", "0.0.0.0"}
 
-# Absolute URLs, and quoted protocol-relative ones. Bare //host is NOT matched
-# unquoted, because `// comment` would produce a host out of every JS comment.
+# Absolute URLs, and protocol-relative ones.
+#
+# The comment that used to sit here claimed bare `//host` was not matched. It
+# was — the alternation makes the scheme optional — and on 2026-12-28 that cost
+# a real refusal: the expression
+#
+#     /app\.example\.com\/v2\//.test(u)
+#
+# contains `//` where the JS regex literal closes, so the matcher produced the
+# "URL" `//.test(u`, urlparse() handed back the "hostname" `.test(u`, and the
+# gate refused an expression that named no host at all. The operator worked
+# around it by rewriting the JS with indexOf. A gate that has to be worked
+# around is a gate that will eventually be switched off, so it is fixed here
+# rather than documented as a quirk.
+#
+# The fix is NOT to narrow what is extracted — that would be a loosening, and
+# this module's whole job is to be paranoid. It is to insist that what was
+# extracted can actually BE a host (see _plausible_host). A string that cannot
+# resolve cannot carry a byte to the target's estate, so declining to treat it
+# as a URL refuses nothing that was ever reachable.
 _URL_RE = re.compile(r"""(?:https?:)?//[^\s'"`)\\<>]+""")
+
+# A hostname, an IPv4 literal, or a bracketed IPv6 one. Anything else that the
+# matcher scraped out of an expression is punctuation, not a destination.
+_HOSTISH = re.compile(
+    r"""^(?:
+          (?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}   # name.tld
+        | (?:\d{1,3}\.){3}\d{1,3}                                 # 1.2.3.4
+        | \[[0-9a-f:]+\]                                          # [::1]
+        | localhost
+        )$""", re.I | re.X)
+
+
+def _plausible_host(host: str | None) -> bool:
+    """Could this string be somewhere a request actually goes?
+
+    Deliberately syntactic: this answers "is this a host", never "is this host
+    in scope". Scope is scope.py's decision and stays there.
+    """
+    h = (host or "").strip().rstrip(".")
+    if not h or len(h) > 253:
+        return False
+    return bool(_HOSTISH.match(h))
 
 # Constructs that unambiguously put a request on the wire. Deliberately omits
 # `location` and `.href`: health() reads location.href and must stay free of
@@ -179,7 +219,12 @@ def urls_in(expr: str, base: str | None = None) -> list[str]:
     found = []
     for m in _URL_RE.finditer(expr):
         u = m.group(0)
-        found.append(u if u.startswith("http") else "https:" + u)
+        u = u if u.startswith("http") else "https:" + u
+        # Drop matches that are not addressable. See _plausible_host and the
+        # note on _URL_RE: this cannot admit traffic, it only stops the gate
+        # refusing expressions that name no destination.
+        if _plausible_host(urlparse(u).hostname):
+            found.append(u)
     # relative paths inside quotes: '/api/x', "/api/x", `/api/x`
     if base:
         for m in re.finditer(r"""['"`](/[^\s'"`]*)['"`]""", expr):
@@ -283,12 +328,12 @@ def _report_traffic(sink: list, tag: str, profile: str, expr: str) -> list[dict]
         if ok is False:
             offscope.append(rec)
     evidence.log({"tool": "cdp", "tag": tag, "profile": profile,
-                  "expr": expr, "requests": sink,
+                  "expr": expr[:400], "requests": sink,
                   "offscope": len(offscope)})
     for rec in offscope:
         host = urlparse(rec["url"]).hostname
         print(f"  !! OUT OF SCOPE: the tab sent {rec['method']} to {host} "
-              f"({evidence.scrub_text(rec['url'])[:120]}). Logged. Scope was not enforced on it "
+              f"({rec['url'][:120]}). Logged. Scope was not enforced on it "
               f"because the URL was not a literal in the expression.",
               file=sys.stderr)
     return offscope
@@ -390,6 +435,180 @@ def fetch(profile: str, url: str, method: str = "GET", headers=None,
         return {"raw": raw}
 
 
+# ------------------------------------------------------------ file upload
+#
+# WHY THIS VERB EXISTS (defect #9)
+# --------------------------------
+# On 2026-12-28 a bounded, authorised test — upload one image, share it, delete
+# the album, see whether the asset is still served — could not be run at all,
+# because this rig had no way to put a file into a page. Six approaches were
+# tried and all six failed:
+#
+#   1. no <input type=file> in the DOM          (the app creates it on demand)
+#   2. the native picker                         (nothing can drive it)
+#   3. a recursive shadow-DOM walk, depth 12     (0 inputs found)
+#   4. patching showOpenFilePicker               (never consumed)
+#   5. a synthesised DragEvent drop               rejected — isTrusted was false
+#   6. the REST API directly                      403; the token may not create assets
+#
+# The test was recorded as UNTESTED rather than as a null, which was the right
+# call and still a lane lost to tooling.
+#
+# Approaches 1-4 and 6 are app-specific. Approach 5 failed for a reason that is
+# general and fixable: a script-made event carries isTrusted=false, and every
+# serious upload widget checks it. CDP does not have that problem — Input and
+# DOM events arrive through the same path as a real user's, so isTrusted is
+# true. That is the whole reason this is a CDP verb and not a bit of JS.
+#
+# Two paths, because apps are built both ways:
+#   --selector  the input already exists   -> DOM.setFileInputFiles on it
+#   --click     the input appears on click -> intercept the chooser, dispatch a
+#               REAL mouse click through Input, then fill the chooser the app
+#               opened. This is the one that answers case 1 above.
+#
+# Scope: the file is a write to the tab's own origin, so the TAB's URL is what
+# gets checked. Uploading is a mutation — only ever to an account you own.
+
+
+def _call(ws, mid: int, method: str, params: dict, sink: list, timeout: float = 25.0):
+    """One CDP command, waiting for its reply. Events seen meanwhile are kept."""
+    ws.send(json.dumps({"id": mid, "method": method, "params": params or {}}))
+    ws.settimeout(1.0)
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            m = json.loads(ws.recv())
+        except Exception:
+            continue
+        _absorb(m, sink)
+        if m.get("id") == mid:
+            if "error" in m:
+                raise RuntimeError(f"{method}: {m['error'].get('message', m['error'])}")
+            return m.get("result", {})
+    raise TimeoutError(f"{method} did not answer within {timeout}s")
+
+
+def _await_event(ws, method: str, sink: list, timeout: float = 25.0) -> dict:
+    ws.settimeout(1.0)
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            m = json.loads(ws.recv())
+        except Exception:
+            continue
+        _absorb(m, sink)
+        if m.get("method") == method:
+            return m
+    raise TimeoutError(f"{method} never fired within {timeout}s")
+
+
+def _node_for(ws, selector: str, sink: list) -> int:
+    doc = _call(ws, 110, "DOM.getDocument", {"depth": -1, "pierce": True}, sink)
+    root = (doc.get("root") or {}).get("nodeId")
+    if not root:
+        raise RuntimeError("DOM.getDocument returned no root")
+    hit = _call(ws, 111, "DOM.querySelector",
+                {"nodeId": root, "selector": selector}, sink)
+    nid = hit.get("nodeId")
+    if not nid:
+        raise RuntimeError(
+            f"no element matches {selector!r}. querySelector does NOT pierce "
+            f"shadow roots — if the control is inside one, target the host "
+            f"element instead, or use --click on something that is reachable.")
+    return nid
+
+
+def upload(profile: str, file_path: str, selector: str | None = None,
+           click: str | None = None, want: str | None = None,
+           tag: str = "", settle: float = 4.0) -> dict:
+    """Put a real file into a page. Returns what the tab sent as a result."""
+    f = Path(file_path).expanduser().resolve()
+    if not f.is_file():
+        raise SystemExit(f"no such file: {f}")
+    if not selector and not click:
+        raise SystemExit("upload needs --selector <css> (an existing file input) "
+                         "or --click <css> (the control that opens the picker)")
+
+    port = port_for(profile)
+    ws, tab = _connect(port, want)
+    sink: list = []
+    out = {"file": str(f), "bytes": f.stat().st_size, "profile": profile}
+    try:
+        # The upload goes to wherever the tab is parked. Check that, not the
+        # file: a tab sitting out of scope is an out-of-scope write.
+        tab_url = tab.get("url") or ""
+        out["tab_url"] = tab_url
+        check_url(tab_url)
+
+        _call(ws, 101, "Network.enable", {}, sink)
+        _call(ws, 102, "Page.enable", {}, sink)
+        _call(ws, 103, "DOM.enable", {}, sink)
+        _call(ws, 104, "Runtime.enable", {}, sink)
+        pace()                                  # a write is traffic like any other
+
+        if selector:
+            nid = _node_for(ws, selector, sink)
+            _call(ws, 120, "DOM.setFileInputFiles",
+                  {"files": [str(f)], "nodeId": nid}, sink)
+            out["path_taken"] = f"direct input {selector}"
+        else:
+            # Intercept the chooser BEFORE the click, or the native dialog opens
+            # and nothing can drive it. This is failure mode 2 above.
+            _call(ws, 130, "Page.setInterceptFileChooserDialog",
+                  {"enabled": True}, sink)
+            try:
+                nid = _node_for(ws, click, sink)
+                box = _call(ws, 131, "DOM.getBoxModel", {"nodeId": nid}, sink)
+                quad = (box.get("model") or {}).get("content") or []
+                if len(quad) < 8:
+                    raise RuntimeError(
+                        f"{click!r} has no layout box — it is hidden or "
+                        f"zero-sized, so a click cannot land on it.")
+                x = (quad[0] + quad[2] + quad[4] + quad[6]) / 4
+                y = (quad[1] + quad[3] + quad[5] + quad[7]) / 4
+                # Input-domain events carry isTrusted=true. This is the whole
+                # point: a dispatchEvent() from JS does not, and that is what
+                # failure mode 5 ran into.
+                for typ in ("mousePressed", "mouseReleased"):
+                    _call(ws, 132 if typ == "mousePressed" else 133,
+                          "Input.dispatchMouseEvent",
+                          {"type": typ, "x": x, "y": y, "button": "left",
+                           "clickCount": 1}, sink)
+                ev = _await_event(ws, "Page.fileChooserOpened", sink, timeout=20)
+                backend = (ev.get("params") or {}).get("backendNodeId")
+                if not backend:
+                    raise RuntimeError(
+                        "the chooser opened but carried no backendNodeId; "
+                        "cannot address the input it belongs to.")
+                _call(ws, 134, "DOM.setFileInputFiles",
+                      {"files": [str(f)], "backendNodeId": backend}, sink)
+                out["path_taken"] = f"intercepted chooser via click {click}"
+            finally:
+                try:
+                    _call(ws, 139, "Page.setInterceptFileChooserDialog",
+                          {"enabled": False}, sink, timeout=8)
+                except Exception:
+                    pass        # leaving interception on would wedge the profile
+
+        # Whatever the app does next — a presign, a PUT, a multipart POST — is
+        # traffic, and it is captured and scope-checked like any other.
+        _drain(ws, sink, settle)
+        out["requests"] = _summarise(sink)
+        _report_traffic(sink, tag or "upload", profile,
+                        f"upload {f.name} via {out['path_taken']}")
+        return out
+    finally:
+        try:
+            ws.close()
+        except Exception:
+            pass
+
+
+def _summarise(sink: list) -> list[dict]:
+    return [{"method": r.get("method"), "url": (r.get("url") or "")[:160],
+             "status": r.get("status")} for r in sink]
+
+
 def health(profile: str) -> dict:
     """Harness self-test. No network. Call this before believing any negative."""
     probe = ("JSON.stringify({readyState:document.readyState,"
@@ -451,6 +670,16 @@ def _main() -> None:
     g.add_argument("expr")
     g.add_argument("--base", help="pretend the tab is on this URL")
 
+    u = sub.add_parser("upload", help="put a real file into the page (defect #9)")
+    u.add_argument("profile")
+    u.add_argument("file")
+    u.add_argument("--selector", help="CSS for an EXISTING <input type=file>")
+    u.add_argument("--click", help="CSS for the control that OPENS the picker; "
+                                   "the chooser is intercepted and filled")
+    u.add_argument("--want", help="pick the tab whose URL contains this")
+    u.add_argument("--settle", type=float, default=4.0)
+    u.add_argument("--tag", default="")
+
     a = p.parse_args()
     try:
         if a.cmd == "health":
@@ -461,6 +690,10 @@ def _main() -> None:
             cleared = gate(a.expr, a.base)
             print(json.dumps({"networky": is_networky(a.expr),
                               "cleared": cleared}, indent=1))
+            sys.exit(0)
+        if a.cmd == "upload":
+            print(json.dumps(upload(a.profile, a.file, a.selector, a.click,
+                                    a.want, a.tag, a.settle), indent=1)[:12000])
             sys.exit(0)
         if a.cmd == "fetch":
             print(json.dumps(fetch(a.profile, a.url, a.X, a.H, a.d,

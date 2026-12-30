@@ -123,6 +123,18 @@ def verify(cdp_port: int, timeout: float = 20.0) -> dict:
     except Exception as exc:
         return {"ok": False, "why": f"no researcher header resolved: {exc}"}
 
+    # Some programmes mandate a marker inside the User-Agent as well as a
+    # header -- some programmes want both. The launcher asks for it with
+    # --user-agent, but asking is not proving: a flag can be dropped by a
+    # stale profile, overridden by a policy, or silently lost if the launcher
+    # was bypassed. Read it off the wire like everything else here.
+    ua_suffix = ""
+    try:
+        import scope as _scope                              # noqa: PLC0415
+        ua_suffix = str(_scope.load_scope().get("user_agent_suffix") or "").strip()
+    except Exception:
+        ua_suffix = ""
+
     srv = HTTPServer(("127.0.0.1", 0), _H)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
@@ -150,8 +162,18 @@ def verify(cdp_port: int, timeout: float = 20.0) -> dict:
     if missing:
         return {"ok": False, "header": want_name, "sent": got,
                 "why": f"extra mandated headers missing from the wire: {missing}"}
+    ua = _seen.get("user-agent", "")
+    if ua_suffix and ua_suffix not in ua:
+        return {"ok": False, "header": want_name, "sent": got, "user_agent": ua,
+                "why": f"this target also mandates the marker {ua_suffix!r} "
+                       f"inside the User-Agent, and the UA on the wire does "
+                       f"not contain it. The header alone is not enough here: "
+                       f"relaunch so the profile starts with --user-agent, or "
+                       f"the traffic is unidentified and findings are void."}
     return {"ok": True, "header": want_name, "sent": got,
-            "why": "header confirmed on the wire before any target traffic"}
+            "user_agent": ua if ua_suffix else None,
+            "why": "header confirmed on the wire before any target traffic"
+                   + (f"; User-Agent carries {ua_suffix!r}" if ua_suffix else "")}
 
 
 def _main() -> None:

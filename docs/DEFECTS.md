@@ -1,0 +1,162 @@
+# VATES defect ledger
+
+Every defect found in this rig while it was being used on a live engagement,
+what it cost, and where it stands. A hunting tool makes claims about what was
+and was not sent; this file is why those claims can be checked.
+
+Two numbering schemes were used in the field — `B1..B7` on the
+mobile/hardware benchmark and the the programme hunt, then a bare `#7..#12`
+later in the same December 2026 engagement. They collide at 7. Canonical ids below are
+`V01..V13`; the field name is given as an alias so older notes still resolve.
+
+| id | alias | area | state |
+|----|-------|------|-------|
+| V01 | B1 | `tools/scope.py` — host-only scope model | fixed |
+| V02 | B2 | `tools/doctor.py` — global-only researcher header | fixed |
+| V03 | B3 | `tools/doctor.py` — asset count ignored non-host assets | fixed |
+| V04 | B4 | `bin/vates` — latent arbitrary file write | fixed |
+| V05 | B5 | `tools/browser/launch.sh` — mandated UA never set | fixed |
+| V06 | B6 | ancestor exclusion silently refuses an in-scope host | **fixed 2026-12-28** |
+| V07 | B7 | `tools/req.py` — same missing UA in the scripted lane | fixed |
+| V08 | #7 | scope refusals never reached the evidence log | fixed |
+| V09 | #8 | scope gate read a JS regex literal as a hostname | **fixed 2026-12-28** |
+| V10 | #9 | no file-upload verb — a whole lane unrunnable | **fixed 2026-12-28** |
+| V11 | #10 | bundle miner blind to escaped/encoded hosts | **fixed 2026-12-28** |
+| V12 | #11 | scope file hand-patched, never re-derived | **fixed 2026-12-28** |
+| V13 | — | `js_miner` crashed on every CLI run (`NameError`) | **fixed 2026-12-28** |
+
+---
+
+## The ones fixed on 2026-12-28
+
+### V06 / B6 — an ancestor exclusion silently refuses an in-scope host
+
+The programme scoped `new.express.example.com` IN and `express.example.com` OUT. Exclusions
+cover subdomains and run first, so the listed child was refused with a message
+indistinguishable from a genuine out-of-scope refusal. Same shape for
+`ims-na1.login.example.com` against `login.example.com`. It was caught only because a
+positive control ran before the refusal was believed.
+
+**Not fixed by changing the decision.** Deny-first at equal or greater
+specificity is correct, and letting a listed host quietly override a deny is how
+a gate starts admitting things. `scope.lint_scope()` now reports the
+combination at load time, names both entries, and leaves the call to a human.
+The refusal still happens; it is no longer a mystery.
+
+### V09 / #8 — the scope gate read a JS regex literal as a hostname
+
+`cdp.py`'s URL matcher made the scheme optional, so the `//` that closes a JS
+regex literal started a match:
+
+    /app\.example\.com\/v2\//.test(u)    ->  "//.test(u"  ->  host ".test(u"
+
+The gate refused an expression naming no host at all, and the operator rewrote
+the JS with `indexOf` to get past it. **A gate that gets worked around is a gate
+that will eventually be switched off**, so the comment claiming this could not
+happen was replaced with code that makes it true: an extracted candidate must be
+able to BE a host. Not a narrowing of what is scanned — a string that cannot
+resolve cannot carry a byte, so declining to treat it as a URL refuses nothing
+that was ever reachable. `tests/test_cdp_gate.py` asserts both halves: the exact
+failing expression passes, and every real URL shape is still caught.
+
+### V10 / #9 — no file-upload verb
+
+A bounded authorised test (upload an image, share it, delete the album, see if
+the asset is still served) could not run. Six approaches failed; five were
+app-specific, but the sixth was general — a synthesised `DragEvent` is rejected
+because `isTrusted` is false. CDP's Input domain does not have that problem.
+
+`vates cdp upload` offers both real paths: `--selector` for an input that
+already exists, and `--click` which intercepts the file chooser and dispatches a
+genuine trusted mouse click to open it. The tab's own URL is scope-checked,
+because an upload is a write to wherever the tab is parked.
+
+### V11 / #10 — the bundle miner was blind to escaped hosts
+
+`js_miner` reported that an SPA called only its own host. The bundle
+also drove an Apollo client at `graph-service.example.net`, embedded as
+percent-encoded JSON: the regex wanted `https://`, the bytes said `https%3A%2F%2F`.
+The miner returned a clean, confident, wrong answer, and "the bundle shows no
+other hosts" became a claim in a surface map.
+
+Now every file is scanned in its decoded forms as well as raw (`%XX`, `\xNN`,
+`\uNNNN`, `\/`), additively so nothing is lost. **This widens what is found and
+does not make it a census** — a host assembled at runtime is invisible to any
+static scan. Every host list this tool produces is a floor.
+
+### V12 / #11 — the scope file was hand-patched, never re-derived
+
+One engagement produced six invented exclusions (later cited as if they were
+programme text), a miscount nothing could catch, a path-scoped asset flattened
+to a bare host, and four URL assets whose paths were dropped. All the same
+failure: a hand-maintained copy of someone else's list.
+
+`vates scope sync` derives the file from the programme's asset list and prints
+the diff. Operator sections (`notes`, `_rules`, `excluded`) are never
+overwritten — a sync that discarded hard-won notes would be used once. `excluded`
+is deliberately NOT synced: exclusions are the operator's to justify.
+
+### V13 — `js_miner` crashed on every CLI run
+
+`mine_host(h, gate)` where the name is `roots`. `NameError` before a byte was
+fetched, so `vates recon js` has never worked from the command line. Invisible
+because the only exercised path was `--selftest`, which calls `extract()`
+directly. Found by the linter while fixing V11.
+
+---
+
+## What changed structurally, and why
+
+The repeated shape across V06, V09 and V12 is a gate whose RULES lived in three
+places: some in code, some in an operator's notes, some only in a habit. So the
+decision core was rebuilt as one table.
+
+* `scope.py` compiles every entry — exclusion, host, wildcard — into one `Rule`
+  list evaluated by a single deny-first pass. Three loops with their own
+  branches became one. Adding a dimension is now adding a **field**.
+* That is what made **path scoping** cheap enough to add. A host can be in scope
+  only beneath a prefix, written `{"host": h, "paths": ["/docs/tool"]}` or just
+  as the URL the programme published. The prefix matches at a **segment**
+  boundary, so `/docs/tool` never admits `/docs/tool-internal`.
+* The live `a-programme` scope file now uses it. The bare-root GET to
+  `opensource.example.org` that went out at 00:17:35 — outside the
+  declared `/docs/c2patool` — **is now refused before it is sent**. That rule had
+  been written down correctly and the gate could not see it.
+* `hooks/scope_sentry.py` passes whole URLs to the same `url_allowed()` the
+  senders call, so the hook and the gate cannot disagree.
+* `req.py` has **one** logging funnel. V08 was a path that exited without
+  logging; the repair was not to patch that branch but to remove the
+  possibility of another. Transport failures are now logged too — a timeout is
+  an event, not an absence, and a null from a timed-out client is an instrument
+  fault.
+
+## The new verb that is not a defect fix
+
+`vates req --control <url>` / `--control-sub OLD=NEW` sends a control alongside
+the real request and prints a **verdict** instead of two status codes.
+
+This exists because one mistake was caught five separate times in a single
+engagement, by hand, each time after the wrong conclusion had been written down
+once: reading a 403/404/200 as proof a route exists when the same host answers
+byte-identically to a route invented thirty seconds earlier. Responses that
+differ only in a request id or a Fastly cache node are reported as
+`IDENTICAL (volatile)`, because that difference is infrastructure, not the
+server's opinion of your input.
+
+A rule remembered five times belongs in the tool.
+
+## Still open
+
+* **The KB has no coverage outside web appsec** (V-benchmark note). Mobile and
+  automotive queries return web documents at the noise floor.
+* **No mobile execution toolchain** in the rig itself.
+* **The `pihunt-rag` MCP points at the pre-rename path**, so two divergent KBs
+  exist.
+
+## Running the tests
+
+    vates test
+
+Six suites, 116 assertions, no network: the scope rule table, the CDP expression
+gate, the control verdict (end to end through the real sender against a local
+server), the bundle miner's decoding, scope sync, and the sentry hook.

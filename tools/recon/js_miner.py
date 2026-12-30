@@ -22,6 +22,19 @@ LOCATION: $VATES_ROOT/tools/recon/js_miner.py   (bundle: shared/js_miner.py)
 """
 import sys, os, re, json, time, hashlib, ssl
 import urllib.request as UR
+import urllib.error as UE
+from urllib.parse import urljoin, urlparse
+
+# The rig's own evidence log and researcher-header resolver live one level up.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+try:
+    import evidence as _EV
+except Exception:
+    _EV = None
+try:
+    import researcher as _RS
+except Exception:
+    _RS = None
 
 HOME = os.path.expanduser("~")
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -70,45 +83,175 @@ DOMAIN_RE = re.compile(r'(?<![\w.-])(\*\.)?((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9
                        r'[a-z]{2,24})(?![\w-])', re.I)
 
 
-def scope_roots(prog):
+def _parse_scope_md(prog):
+    """(exact_hosts, wildcard_roots) from STATE/SCOPE.md.
+
+    `*.acme.co` and `mg.acme.co` are NOT the same statement and must not be
+    flattened into one set. Flattening them made an explicitly listed host
+    silently admit every subdomain beneath it — a wildcard the programme never
+    granted — while a real wildcard also swallowed the apex.
+    """
     try:
         txt = open(os.path.join(HOME, "targets", prog, "STATE", "SCOPE.md"),
                    encoding="utf-8", errors="replace").read()
     except Exception:
-        return set()
+        return set(), set()
     sec, grab = [], False
     for ln in txt.splitlines():
         if ln.strip().startswith("## "):
             grab = "in scope" in ln.lower(); continue
         if grab:
             sec.append(ln)
-    return {d.lower().rstrip(".") for _w, d in DOMAIN_RE.findall("\n".join(sec))
-            if d.lower() not in ("example.com", "policy.url")}
+    exact, wild = set(), set()
+    for star, d in DOMAIN_RE.findall("\n".join(sec)):
+        d = d.lower().rstrip(".")
+        if d in ("example.com", "policy.url"):
+            continue
+        (wild if star else exact).add(d)
+    return exact, wild
 
 
-def in_scope(host, roots):
-    return (not roots) or any(host == r or host.endswith("." + r) for r in roots)
+def scope_roots(prog):
+    """Compatibility shim: the union, for callers that only want names."""
+    e, w = _parse_scope_md(prog)
+    return e | w
+
+
+def scope_gate(prog):
+    """Return (predicate, source). ONE gate, and the rig's scope file wins.
+
+    Two scope engines with their own parsers will eventually disagree, and the
+    disagreement is invisible until something is permitted that should not have
+    been. So when the target has a real scope file, this defers to the SAME
+    tools/scope.py predicate the senders enforce with, wildcards, exclusions and
+    all. STATE/SCOPE.md is a fallback for targets that have no scope file yet.
+    """
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+        import scope as _S
+        if (_S.SCOPE_DIR / f"{prog}.json").is_file():
+            sc = _S.load_scope(prog)
+            return (lambda h: _S.host_allowed(h, sc)), f"{prog}.json (shared gate)"
+    except Exception:
+        pass
+    exact, wild = _parse_scope_md(prog)
+    if not (exact or wild):
+        return None, "no scope"
+    print(f"  note: no scope file for '{prog}' — falling back to STATE/SCOPE.md, "
+          f"which carries NO exclusions. Prefer `vates target new {prog}`.",
+          file=sys.stderr)
+
+    def _gate(h):
+        h = (h or "").lower().rstrip(".")
+        if h in exact:
+            return True
+        return any(h.endswith("." + w) and h != w for w in wild)
+    return _gate, "STATE/SCOPE.md"
+
+
+def in_scope(host, gate):
+    """Fail CLOSED.
+
+    This used to read `(not roots) or ...`, so an unreadable or absent SCOPE.md
+    produced an empty root set that was interpreted as "no restrictions" — the
+    gate allowed every host on earth, silently, and looked exactly like a gate.
+    An empty scope means nothing is permitted, which is what tools/scope.py has
+    always done; the two engines now agree on the failure direction.
+    """
+    if gate is None:
+        return False
+    if callable(gate):
+        try:
+            return bool(gate(host))
+        except Exception:
+            return False
+    host = (host or "").lower().rstrip(".")      # legacy set-of-roots form
+    return bool(gate) and any(host == r or host.endswith("." + r) for r in gate)
 
 
 # ---- fetch --------------------------------------------------------------------
-def fetch(url):
-    req = UR.Request(url, headers={"User-Agent": UA})
+class _NoAutoRedirect(UR.HTTPRedirectHandler):
+    """Never follow a redirect inside urllib.
+
+    urlopen follows 3xx silently and ACROSS HOSTS. The scope check used to run
+    once, on the host argument, before the request — so an in-scope host whose
+    root answered `301 -> someotherhost` sent the miner somewhere it had never
+    been cleared to go, and the only trace was the content it brought back.
+    Hops are walked by hand below, with the gate applied to every one.
+    """
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _headers():
+    """Identify this traffic.
+
+    The researcher header belongs to the programme, so take it from the scope
+    file exactly as the scripted sender does; BBH_HEADER stays as a fallback.
+    Previously only the env var was read, so the recon lane sent UNIDENTIFIED
+    traffic whenever somebody forgot to export it.
+    """
+    h = {"User-Agent": UA}
+    if _RS is not None:
+        try:
+            rh, _extra = _RS.resolve(strict=False)
+            if rh and rh.get("name"):
+                h[rh["name"]] = rh["value"]
+        except Exception:
+            pass
     if BBH and ":" in BBH:
-        k, v = BBH.split(":", 1); req.add_header(k.strip(), v.strip())
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE  # research posture; -k equiv
+        k, v = BBH.split(":", 1); h[k.strip()] = v.strip()
+    return h
+
+
+def _log(url, status, note=""):
+    if _EV is None:
+        return
     try:
-        with UR.urlopen(req, timeout=TIMEOUT, context=ctx) as r:
-            return r.read(2_000_000).decode("utf-8", "replace")
+        _EV.log({"tool": "js_miner", "tag": "recon-js", "method": "GET",
+                 "url": url, "status": status, "note": note})
     except Exception:
-        return ""
+        pass
 
 
-def mine_host(host):
+def fetch(url, gate, max_hops=5):
+    """GET `url`, re-checking scope at EVERY redirect hop. Returns body text."""
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE  # research posture
+    opener = UR.build_opener(UR.HTTPSHandler(context=ctx), _NoAutoRedirect)
+    for _hop in range(max_hops):
+        host = (urlparse(url).hostname or "").lower()
+        if not in_scope(host, gate):
+            print(f"  !! REFUSED (out of scope): {host} <- {url[:110]}. Nothing sent.",
+                  file=sys.stderr)
+            _log(url, "refused", "out of scope at hop %d" % _hop)
+            return ""
+        try:
+            with opener.open(UR.Request(url, headers=_headers()), timeout=TIMEOUT) as r:
+                body = r.read(2_000_000).decode("utf-8", "replace")
+                _log(url, getattr(r, "status", 200))
+                return body
+        except UE.HTTPError as e:
+            loc = e.headers.get("Location") if e.headers else None
+            if 300 <= e.code < 400 and loc:
+                nxt = urljoin(url, loc)
+                _log(url, e.code, "redirect -> %s" % nxt[:120])
+                url = nxt
+                continue            # loop re-checks scope on the new host
+            _log(url, e.code)
+            return ""
+        except Exception as e:
+            _log(url, "error", str(e)[:120])
+            return ""
+    print(f"  !! redirect limit reached for {url[:110]}", file=sys.stderr)
+    return ""
+
+
+def mine_host(host, gate):
     base = None
     html = ""
     for scheme in ("https", "http"):
-        html = fetch("%s://%s/" % (scheme, host))
+        html = fetch("%s://%s/" % (scheme, host), gate)
         if html:
             base = "%s://%s" % (scheme, host); break
     texts = {}
@@ -136,11 +279,13 @@ def mine_host(host):
             u = base + src
         else:
             u = base + "/" + src
-        # same-origin only
-        if host not in u:
+        # same-origin only — compare HOSTNAMES, not substrings.
+        # `host not in u` was containment, so https://evil.example/?x=<host>
+        # counted as same-origin. Parse it instead.
+        if (urlparse(u).hostname or "").lower() != host.lower():
             continue
         time.sleep(RATE)
-        js = fetch(u)
+        js = fetch(u, gate)
         fetched += 1
         if js:
             texts[u] = js
@@ -151,9 +296,64 @@ def mine_host(host):
 
 
 # ---- extract ------------------------------------------------------------------
+#
+# ESCAPED LITERALS
+# ----------------
+# A bundle does not have to spell a hostname in plain ASCII, and modern ones
+# routinely do not. This miner once reported that an SPA bundle called only
+# its own host; that bundle also drove an Apollo client at
+# graph-service.example.net, embedded in a runtime config as PERCENT-ENCODED
+# JSON. The regexes below look for `https://`, the bytes on disk said
+# `https%3A%2F%2F`, and the miner returned a clean, confident, wrong answer.
+#
+# The repair is to scan the decoded forms as well as the raw text. Decoding is
+# additive — never a replacement — so a literal that only parses in its raw
+# form cannot be lost to a decoding that happened to mangle it.
+#
+# This widens what is FOUND. It does not make the result a census: a host
+# assembled at runtime from fragments (`"//"+h+".example.net"`) is invisible to
+# any static scan. Every host list this tool produces is a FLOOR, and the
+# summary says so, because a floor presented as a total is how "the bundle
+# shows no other hosts" became a claim in the first place.
+
+_ESCAPES = [
+    (re.compile(r'\\u00([0-9a-fA-F]{2})'), lambda m: chr(int(m.group(1), 16))),
+    (re.compile(r'\\x([0-9a-fA-F]{2})'),   lambda m: chr(int(m.group(1), 16))),
+    (re.compile(r'%([0-9a-fA-F]{2})'),     lambda m: chr(int(m.group(1), 16))),
+]
+
+
+def decoded_variants(text):
+    """[raw, ...decoded forms]. Deduped, additive, never lossy.
+
+    Each form is yielded separately rather than merged so that a decoding that
+    corrupts one region cannot hide a literal that was readable in another.
+    """
+    out, seen = [text], {text}
+    # backslash-escaped solidus: "https:\/\/host" is extremely common in
+    # JSON embedded in JS, and defeats a regex looking for a bare //.
+    unslashed = text.replace("\\/", "/")
+    if unslashed not in seen:
+        out.append(unslashed); seen.add(unslashed)
+    for rx, fn in _ESCAPES:
+        for base in list(out):
+            try:
+                dec = rx.sub(fn, base)
+            except Exception:
+                continue
+            if dec not in seen and len(dec) <= 4_000_000:
+                out.append(dec); seen.add(dec)
+    return out
+
+
 def extract(texts):
     secrets, endpoints = [], set()
+    # Scan every decoded form of every file, not just the bytes as fetched.
+    flat = {}
     for where, t in texts.items():
+        for i, v in enumerate(decoded_variants(t)):
+            flat[where if i == 0 else f"{where}#decoded{i}"] = v
+    for where, t in flat.items():
         for tier, name, rx in SECRETS:
             for m in rx.findall(t):
                 val = m if isinstance(m, str) else (m[-1] if m else "")
@@ -234,7 +434,14 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1].startswith("--"):
         print(__doc__); sys.exit(2)
     prog = sys.argv[1]
-    roots = scope_roots(prog)
+    roots, _src = scope_gate(prog)
+    if roots is None:
+        print(f"REFUSING TO RUN: no in-scope hosts loaded for '{prog}'.\n"
+              f"  Expected a '## In Scope' section in "
+              f"~/targets/{prog}/STATE/SCOPE.md listing the permitted hosts.\n"
+              f"  An empty scope permits nothing — it is not a licence to mine "
+              f"anything.", file=sys.stderr)
+        sys.exit(2)
     hosts = []
     if "--host" in sys.argv:
         hosts = [sys.argv[sys.argv.index("--host") + 1]]
@@ -246,7 +453,14 @@ def main():
     for h in hosts:
         if not in_scope(h, roots):
             print("  skip (out of scope): %s" % h); continue
-        texts = mine_host(h)
+        print("  gate: %s" % _src)
+        # DEFECT #12: this read `mine_host(h, gate)`, and `gate` is defined
+        # nowhere in this scope — the name the function returns is `roots`. Any
+        # run that got past the scope check died with NameError before fetching
+        # a byte, so `vates recon js` has never worked from the CLI. It was
+        # invisible because the only exercised path was --selftest, which calls
+        # extract() directly and never reaches here.
+        texts = mine_host(h, roots)
         secrets, endpoints = extract(texts)
         sig = persist(prog, h, secrets, endpoints, len(texts))
         print("  %-40s files=%d secrets=H%d/M%d/L%d endpoints=%d"
