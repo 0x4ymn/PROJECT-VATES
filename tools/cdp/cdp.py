@@ -75,6 +75,7 @@ account and a victim account, and a control that proves the primitive works.
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -276,20 +277,57 @@ def _drain(ws, sink: list, seconds: float) -> None:
             continue
 
 
+def _now() -> str:
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
 def _absorb(m: dict, sink: list) -> None:
+    """Capture what the tab sent, with enough detail to REPLAY it.
+
+    V16: this used to record only id/method/url/type/status. A PoC that a
+    triager cannot reconstruct is not evidence, so the mandated researcher
+    header, the response size and both header sets are captured too.
+    """
     meth = m.get("method")
     p = m.get("params", {})
     if meth == "Network.requestWillBeSent":
         r = p.get("request", {})
         sink.append({"id": p.get("requestId"), "method": r.get("method"),
                      "url": r.get("url", "")[:600],
-                     "type": p.get("type"), "status": None})
+                     "type": p.get("type"), "status": None,
+                     "req_headers": sorted((r.get("headers") or {}).items()),
+                     "post_data": (r.get("postData") or "")[:2000] or None,
+                     "resp_headers": None, "len": None})
     elif meth == "Network.responseReceived":
         resp = p.get("response", {})
         for rec in sink:
             if rec["id"] == p.get("requestId"):
                 rec["status"] = resp.get("status")
                 rec["mime"] = resp.get("mimeType")
+                rec["resp_headers"] = {k.lower(): v for k, v
+                                       in (resp.get("headers") or {}).items()}
+                if resp.get("encodedDataLength"):
+                    rec["len"] = int(resp["encodedDataLength"])
+                break
+    elif meth == "Network.requestWillBeSentExtraInfo":
+        # The headers ACTUALLY put on the wire, after extension/declarativeNetRequest
+        # rewrites. requestWillBeSent shows the renderer's view, which does NOT
+        # include the mandated researcher header the MV3 ruleset injects. Logging
+        # the renderer's view would under-report compliance and make the evidence
+        # log lie about what was sent.
+        for rec in sink:
+            if rec["id"] == p.get("requestId"):
+                wire = {k: v for k, v in (p.get("headers") or {}).items()}
+                if wire:
+                    rec["req_headers"] = sorted(wire.items())
+                    rec["headers_source"] = "wire"
+                break
+    elif meth in ("Network.loadingFinished", "Network.dataReceived"):
+        for rec in sink:
+            if rec["id"] == p.get("requestId"):
+                n = p.get("encodedDataLength")
+                if n:
+                    rec["len"] = int(n)
                 break
 
 
@@ -327,9 +365,24 @@ def _report_traffic(sink: list, tag: str, profile: str, expr: str) -> list[dict]
         rec["in_scope"] = ok
         if ok is False:
             offscope.append(rec)
+    # V16: one TOP-LEVEL row per request, same shape as a `req` row, so the
+    # evidence log can be queried and a PoC rebuilt without unpacking a nested
+    # array. The summary row is kept for the expression and scope verdict.
+    for rec in sink:
+        evidence.log({"tool": "cdp", "tag": tag, "profile": profile,
+                      "method": rec.get("method"), "url": rec.get("url"),
+                      "status": rec.get("status"), "len": rec.get("len"),
+                      "mime": rec.get("mime"),
+                      "req_headers": rec.get("req_headers"),
+                      "resp_headers": rec.get("resp_headers"),
+                      "post_data": rec.get("post_data"),
+                      "in_scope": rec.get("in_scope"), "sent": True,
+                      "headers_source": rec.get("headers_source", "renderer"),
+                      "ts": _now(), "via": "cdp-eval"})
     evidence.log({"tool": "cdp", "tag": tag, "profile": profile,
                   "expr": expr[:400], "requests": sink,
-                  "offscope": len(offscope)})
+                  "offscope": len(offscope), "ts": _now(),
+                  "row_kind": "summary"})
     for rec in offscope:
         host = urlparse(rec["url"]).hostname
         print(f"  !! OUT OF SCOPE: the tab sent {rec['method']} to {host} "

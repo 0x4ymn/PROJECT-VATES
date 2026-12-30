@@ -145,6 +145,80 @@ server's opinion of your input.
 
 A rule remembered five times belongs in the tool.
 
+### V14 — a bot wall was read as a signal
+
+`--control` compared a DataDome challenge against a DataDome challenge and
+reported `DISCRIMINATES`, because each challenge carries a fresh `cid`/`hsh`/`e`.
+Two refusals to answer are not a difference of opinion about your input.
+`is_challenge()` now names the wall and `compare()` short-circuits to
+`CHALLENGED (no signal)`, telling the operator to re-run through a real browser
+profile. Fixed.
+
+### V15 — `cdp health` reported `ok` for a logged-out profile
+
+Two browser profiles' sessions expired (Magento `PHPSESSID`, `Max-Age=900`).
+`vates cdp health` kept returning `ok: true` with a plausible title and origin,
+because it was reading a **cached tab title** rather than probing live auth.
+Every authenticated fetch was silently 302ing to a login page while the
+instrument reported healthy.
+
+This is the precise failure the doctrine's "self-test an instrument before
+believing a null" rule exists to prevent, and the instrument was the thing that
+lied. A health check that cannot distinguish "logged in" from "logged out" is
+not a health check. `health` must fetch a known authenticated-only path and
+report the redirect, not read a title. **Open.**
+
+### V16 — `cdp` rows in the evidence log carried no url, status or length — FIXED
+
+`_report_traffic` wrote ONE row per evaluation with every request nested inside a
+`requests` array, so a row's top-level `url`, `status`, `len` and `method` were all
+null. Any work done through `cdp eval` — which is all authenticated work, since that
+is where the sessions live — could not be queried from the log, and a PoC built on it
+could not be reconstructed by a triager. Found when a subagent's headline route-oracle
+result had to be re-derived by hand because the log could not confirm it.
+
+`_absorb` now also records response size (`encodedDataLength`, from
+`responseReceived`/`loadingFinished`/`dataReceived`), both header sets and any POST
+body, and `_report_traffic` emits one TOP-LEVEL row per request in the same shape as a
+`req` row, keeping the per-evaluation summary row alongside it (`row_kind: "summary"`).
+Verified live. **Fixed.**
+
+### V17 — the evidence log under-reported header compliance, and would have lied
+
+Fixing V16 immediately exposed a worse defect. The first corrected rows showed the
+mandated `X-Intigriti-Username` header ABSENT on in-page fetches while the UA marker
+was present — which reads as a programme-compliance failure across every authenticated
+lane.
+
+It was the instrument. `Network.requestWillBeSent` reports the RENDERER's view of the
+headers, taken before the MV3 declarativeNetRequest ruleset injects the researcher
+header. The header was on the wire the whole time. `Network.requestWillBeSentExtraInfo`
+carries the actual on-the-wire set; `_absorb` now prefers it and tags the row
+`headers_source: "wire"` (falling back to `"renderer"`).
+
+Had V16 been fixed without this, the log would have recorded, in writing, that a
+mandated header was missing when it was not — evidence that defames your own
+compliance. Verified live: wire headers show `X-Intigriti-Username: 4ymn`. **Fixed.**
+
+### V18 — the publish audit fails on artifacts it creates itself
+
+`vates doctor --audit` walks the working tree, not the set of files git would
+publish. `__pycache__/` is in `.gitignore` and **zero** `.pyc` files are tracked,
+yet the audit reported 11 of them as blocking: *"an absolute path naming a real
+user account — do not push."* Nothing in them can ever reach the remote.
+
+Worse, the artifacts are self-inflicted. Deleting every `__pycache__` directory and
+re-running the audit reproduces the same 11 failures, because importing the tools
+regenerates the `.pyc` files before the walk reaches them. The audit manufactures
+its own blockers.
+
+Effect: 24 reported failures, 11 phantom. The 13 real ones -- genuine scope-name
+hits in skill references -- were buried in noise, and an operator reading
+"AUDIT FAILED -- 24 blocking issues" has no way to tell which half matters.
+
+Fix: the audit must enumerate publishable files (`git ls-files`, or honour
+`.gitignore`), never a raw filesystem walk.
+
 ## Still open
 
 * **The KB has no coverage outside web appsec** (V-benchmark note). Mobile and
