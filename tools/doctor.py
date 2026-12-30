@@ -134,12 +134,51 @@ def _git_files(root: Path) -> list[str]:
     return out
 
 
+# Extensions that look like a TLD to a naive regex. A brand sitting next to one
+# of these is a filename the rig owns, not a hostname it is leaking (V20).
+NOT_TLDS = {
+    "env", "py", "md", "json", "txt", "sh", "yaml", "yml", "js", "ts", "log",
+    "tsv", "csv", "conf", "ini", "cfg", "toml", "lock", "png", "jpg", "jpeg",
+    "gif", "svg", "pdf", "zip", "tar", "gz", "html", "htm", "css", "xml",
+    "jsonl", "bak", "tmp", "old", "sample", "example", "local", "test",
+}
+
 GENERIC_LABELS = {
     "com", "net", "org", "www", "api", "app", "web", "dev", "cdn", "shop",
     "mail", "blog", "docs", "test", "demo", "prod", "stage", "staging",
     "github", "gitlab", "google", "amazonaws", "cloudfront", "azure",
     "localhost", "example", "invalid", "local", "internal",
 }
+
+
+def _platform_hosts(root: Path) -> dict:
+    """Full hosts the rig must NAME because it calls them, scoped to the files
+    that call them.
+
+    The bare-word allowlist deliberately cannot admit a hostname. But the rig
+    talks to its own bug-bounty platform: `tools/scope_sync.py` has to contain
+    the API host it fetches scope from, and defanging it would break the tool.
+    That is not engagement data -- it is the platform every engagement is filed
+    through, and it is public.
+
+    Each entry names the exact files allowed to carry it. A host allowlisted for
+    `tools/scope_sync.py` still fails in a skill, a KB file or a report draft, so
+    this cannot be widened into a way of publishing a client's hostname.
+    """
+    import json
+    f = root / ".vates-audit-allow.json"
+    if not f.is_file():
+        return {}
+    try:
+        data = json.loads(f.read_text())
+    except Exception:
+        return {}
+    out = {}
+    for host, spec in (data.get("platform_hosts") or {}).items():
+        paths = spec.get("paths") if isinstance(spec, dict) else None
+        if isinstance(paths, list) and paths:
+            out[host.lower()] = set(paths)
+    return out
 
 
 def _brand_allowlist(root: Path) -> set[str]:
@@ -256,11 +295,17 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
     # a skill, a doc or a comment. There is no teaching-path exemption for it.
     hosts, brands = _scope_hosts()
     allowed = _brand_allowlist(root)
+    _platform = _platform_hosts(root)
     if (hosts or brands) and not strict_paths_only:
         import re as _re
         for rel in files:
             if rel.startswith(("vendor/", "kb/corpus/")):
                 continue          # third-party reference prose, not ours
+            if rel == ".vates-audit-allow.json":
+                # The declaration file has to name what it declares. Auditing it
+                # against its own contents is circular: every platform_hosts
+                # entry would flag the file that permits it.
+                continue
             p_ = root / rel
             if not p_.is_file() or p_.is_symlink() or p_.stat().st_size > 2_000_000:
                 continue
@@ -273,15 +318,33 @@ def audit(root: Path, strict_paths_only: bool = False) -> int:
             hit = None
             for h in sorted(hosts, key=len, reverse=True):
                 if _re.search(rf"\b{_re.escape(h)}\b", body):
+                    permitted = _platform.get(h.lower())
+                    if permitted and rel in permitted:
+                        continue      # the rig calls this host from this file
                     hit = (h, "a host from your scope files", None)
                     break
             if hit is None:
                 for b in sorted(brands, key=len, reverse=True):
                     # A brand next to a TLD is the host, however it was spelt.
-                    m = _re.search(rf"\b{_re.escape(b)}\.[a-z]{{2,}}\b", body)
+                    # A brand next to a FILE EXTENSION is a filename, and the rig
+                    # has every right to name its own files: `intigriti.env` is a
+                    # credentials path, not a hostname (V20).
+                    m = None
+                    for cand in _re.finditer(
+                            rf"\b{_re.escape(b)}\.([a-z]{{2,}})\b", body):
+                        if cand.group(1) in NOT_TLDS:
+                            continue
+                        m = cand
+                        break
                     if m:
-                        hit = (m.group(0), "a host from your scope files, "
-                                           "spelt without its subdomain", None)
+                        # A platform host permitted in this file also permits
+                        # the shorter form the regex finds inside it.
+                        found = m.group(0)
+                        if any(rel in paths and allowed_host.endswith(found)
+                               for allowed_host, paths in _platform.items()):
+                            continue
+                        hit = (found, "a host from your scope files, "
+                                      "spelt without its subdomain", None)
                         break
             if hit is None:
                 for b in sorted(brands, key=len, reverse=True):

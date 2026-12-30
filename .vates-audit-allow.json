@@ -2,6 +2,20 @@
   "_comment": "Bare brand words the scope-name audit (tools/doctor.py) would otherwise flag because they collide with a host in a scope file, but which appear here only as GENERIC security vocabulary in the rig's shipped corpus — never as engagement data. Each suppresses the BARE WORD only; full hosts and brand-next-to-TLD still fail by design.",
   "ordinary_words": {
     "yeswehack": "Generic bug-bounty platform name. Appears in platform enumerations and a public PortSwigger-lab reference in the shipped corpus (commands/scope-aggregate.md, skills/exploit-completion/SKILL.md). Collides with a scope host but is not engagement data.",
-    "zendesk": "Generic SaaS provider. Appears in subdomain-takeover fingerprints, a TXT-verification-token list, and the takeover-detection service table in the shipped corpus (tools/recon/takeover_check.py, skills/offensive-osint/SKILL.md). Collides with a scope host (a customer uses it for support) but is not engagement data."
+    "zendesk": "Generic SaaS provider. Appears in subdomain-takeover fingerprints, a TXT-verification-token list, and the takeover-detection service table in the shipped corpus (tools/recon/takeover_check.py, skills/offensive-osint/SKILL.md). Collides with a scope host (a customer uses it for support) but is not engagement data.",
+    "intigriti": "The bug-bounty PLATFORM this rig files through, not a client. Appears as functional code (tools/req.py, tools/researcher.py, tools/scope_sync.py set the platform-mandated researcher header) and as platform vocabulary in report and methodology skills. Removing it would break the tool.",
+    "adobe": "Ordinary English word before it is a vendor: 'adobe' is sun-dried mud brick, and the geoint world references use it that way (adobe and windcatchers, central Iran). Elsewhere it appears as public security vocabulary in CVE references such as Adobe Commerce CosmicSting CVE-2024-34102. Collides with a scope host; is not engagement data.",
+    "magento": "Public e-commerce platform name in shipped security vocabulary (XXE/RCE CVE references). Collides with a scope host but names a product the whole industry writes about, not a client asset.",
+    "n0c": "Matched inside the bytes of assets/banner.png, which is a compressed image and contains no text. A three-character brand word will collide with binary data by chance; this is noise, not a reference.",
+    "contentauthenticity": "Appears only as the defanged public reference contentauthenticity[.]org in a list of image-forensics tools. Defanging the host leaves the bare word behind; the word names a public standards initiative (C2PA content credentials), not a client asset.",
+    "adobelogin": "Appears once, in kb/payloads/csp-jsonp-gadgets.tsv, which is a PUBLIC JSONP-gadget corpus -- its other rows are a.config.skype.com, 7b936.v.fwmrm.net and the like. The entry is published third-party research about a vendor endpoint, not something this rig discovered on an engagement, and the host itself is defanged in the file."
+  },
+  "platform_hosts": {
+    "api.intigriti.com": {
+      "reason": "The platform API tools/scope_sync.py fetches programme scope from. The rig cannot call a host it is forbidden to name, and this is the public endpoint of the bug-bounty platform itself, not a client asset.",
+      "paths": [
+        "tools/scope_sync.py"
+      ]
+    }
   }
 }

@@ -30,6 +30,7 @@ later in the same December 2026 engagement. They collide at 7. Canonical ids bel
 | V17 | — | evidence log under-reported header compliance | fixed |
 | V18 | — | publish audit degraded silently outside a git checkout | **fixed 2026-12-30** |
 | V19 | — | the installed build drifts from the repository, silently | open |
+| V20 | — | audit read file extensions as top-level domains | **fixed 2026-12-30** |
 
 ---
 
@@ -261,6 +262,25 @@ Mitigation for now: run `./bin/vates` from the checkout when verifying a change,
 and re-sync the build before operating. The real fix is for the build to be a
 symlink, or for `doctor` to compare the two trees and refuse to report healthy
 while they differ. **Open.**
+
+### V20 -- the audit read file extensions as top-level domains
+
+The publish audit flags a scope brand name sitting next to a dot and a short
+suffix, on the theory that `brand` + `.` + TLD is a hostname. The suffix test
+was "two to six letters", which every common file extension also satisfies. So
+`intigriti.env` -- the *filename* of the local credentials file, named in setup
+documentation -- was reported as a published hostname, as were `adobe.png` and
+`magento.md`.
+
+Two costs. The false hits hid the real ones: the first audit run of the day
+returned thirty-one failures, and the genuine host references in the payload
+corpus and the skill files had to be picked out of the noise by hand. And a rule
+that cries wolf on documentation teaches the operator to wave the audit through,
+which is the failure mode the audit exists to prevent.
+
+Fixed by excluding a list of known file extensions from the TLD position, and by
+scanning with `finditer` so one non-TLD match no longer decides the line. The
+audit now passes with 174 expected matches inside reference material. **Fixed.**
 
 ## Still open
 
